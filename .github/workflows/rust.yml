@@ -1,0 +1,30 @@
+name: Rust CI (Clippy & Tests)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Toolchain Rust com Clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Verificar formatação
+        run: cargo fmt --all -- --check
+
+      - name: Correr Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Correr Testes
+        run: cargo test --verbose
