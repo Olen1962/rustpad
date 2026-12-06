@@ -316,6 +316,7 @@ pub fn cabecalho_dialogo(
     icone: IconeCabecalho,
     titulo: &str,
     tema: &Tema,
+    largura: f32,
 ) -> bool {
     let mut clicou_fechar = false;
     let resp_frame = egui::Frame {
@@ -332,9 +333,9 @@ pub fn cabecalho_dialogo(
         stroke: egui::Stroke::NONE,
     }
     .show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
+        ui.set_min_width(largura);
         ui.horizontal(|ui| {
-            ui.set_min_width(ui.available_width());
+            ui.set_min_width(largura - 28.0_f32);
             let (rect_ic, _) =
                 ui.allocate_exact_size(egui::vec2(16.0_f32, 16.0_f32), egui::Sense::hover());
             if ui.is_rect_visible(rect_ic) {

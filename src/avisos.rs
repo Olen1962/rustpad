@@ -65,6 +65,7 @@ impl Avisos {
                     estilo::IconeCabecalho::Aviso,
                     t.dialogo_aviso_titulo,
                     &tema,
+                    400.0_f32,
                 ) {
                     cancelar = true;
                 }
@@ -131,6 +132,7 @@ impl Avisos {
                     estilo::IconeCabecalho::Aviso,
                     t.dialogo_externo_titulo,
                     &tema,
+                    400.0_f32,
                 ) {
                     resposta = Some(RespostaExterno::Ignorar);
                 }
