@@ -656,6 +656,21 @@ pub fn cabecalho_dialogo(
         [rect.left_bottom(), rect.right_bottom()],
         egui::Stroke::new(1.0_f32, cor32(tema.separador)),
     );
+
+    // Zona de arrasto: o cabeçalho (menos o botão ✕) move a janela.
+    let zona_arrasto = egui::Rect::from_min_max(
+        rect.left_top(),
+        egui::pos2(rect.right() - 24.0_f32, rect.bottom()),
+    );
+    let resposta_arrasto = ui.interact(
+        zona_arrasto,
+        ui.id().with("zona_arrasto_cabecalho"),
+        egui::Sense::hover(),
+    );
+    if resposta_arrasto.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    }
+
     clicou_fechar
 }
 
