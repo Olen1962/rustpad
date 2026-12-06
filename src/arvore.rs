@@ -145,6 +145,14 @@ impl ArvoreFicheiros {
                         self.entradas(&entrada.caminho);
                     }
                 }
+                match crate::estilo::icone_sistema("folder") {
+                    Some(imagem) => {
+                        ui.add(imagem);
+                    }
+                    None => {
+                        ui.label("\u{1f4c1}");
+                    }
+                }
                 if ui.selectable_label(false, &nome).clicked() {
                     self.pastas_abertas.insert(entrada.caminho.clone());
                     self.entradas(&entrada.caminho);

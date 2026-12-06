@@ -88,6 +88,7 @@ pub struct EstadoFicheiro {
     nome_ficheiro: String,
     entradas: Vec<EntradaDialogo>,
     arvore: ArvoreFicheiros,
+    instantaneo: Option<String>,
 }
 
 impl Default for EstadoFicheiro {
@@ -106,6 +107,7 @@ impl Default for EstadoFicheiro {
             nome_ficheiro: String::new(),
             entradas: Vec::new(),
             arvore: ArvoreFicheiros::default(),
+            instantaneo: None,
         }
     }
 }
@@ -136,6 +138,7 @@ impl EstadoFicheiro {
                 self.codificacao = Codificacao::Utf8;
                 self.mtime = None;
                 self.externo_alterado = false;
+                self.instantaneo = None;
             }
             AcaoFicheiro::PedirAbrir => {
                 let inicial = self
@@ -231,6 +234,15 @@ impl EstadoFicheiro {
         self.entradas = v;
     }
 
+    /// Indica se o texto atual difere do último conteúdo lido/gravado.
+    /// Sem ficheiro associado, considera-se modificado sempre que houver texto.
+    pub fn esta_modificado(&self, texto: &str) -> bool {
+        match &self.instantaneo {
+            Some(base) => base != texto,
+            None => !texto.is_empty(),
+        }
+    }
+
     /// Verifica se o ficheiro foi alterado externamente (comparando mtime).
     /// Devolve `true` se o diálogo de alteração externa deve ser mostrado.
     pub fn verificar_externo(&mut self) -> bool {
@@ -300,7 +312,13 @@ impl EstadoFicheiro {
                         estilo::cartao_grupo(&tema).show(ui, |ui| {
                             ui.set_min_width(500.0_f32);
                             ui.horizontal(|ui| {
-                                if ui.button("..").on_hover_text(t.arvore_subir).clicked()
+                                if ui
+                                    .add(match estilo::icone_sistema("go-up") {
+                                        Some(imagem) => egui::Button::image(imagem),
+                                        None => egui::Button::new(".."),
+                                    })
+                                    .on_hover_text(t.arvore_subir)
+                                    .clicked()
                                     && let Some(pai) = self.pasta.parent().map(Path::to_path_buf)
                                 {
                                     self.arvore.definir_raiz(&pai);
@@ -308,7 +326,7 @@ impl EstadoFicheiro {
                                 }
                                 let resp = ui.add(
                                     egui::TextEdit::singleline(&mut self.pasta_entrada)
-                                        .desired_width(ui.available_width() - 44.0_f32)
+                                        .desired_width(420.0_f32)
                                         .hint_text("/home/utilizador"),
                                 );
                                 if resp.lost_focus()
@@ -318,7 +336,10 @@ impl EstadoFicheiro {
                                     self.entrar_pasta(&destino);
                                 }
                                 if ui
-                                    .button("\u{27f3}")
+                                    .add(match estilo::icone_sistema("view-refresh") {
+                                        Some(imagem) => egui::Button::image(imagem),
+                                        None => egui::Button::new("\u{27f3}"),
+                                    })
                                     .on_hover_text(t.arvore_refrescar)
                                     .clicked()
                                 {
@@ -335,7 +356,7 @@ impl EstadoFicheiro {
                                 .id_salt("arvore_dialogo")
                                 .max_height(240.0_f32)
                                 .show(&mut colunas[0], |ui| {
-                                    ui.set_min_width(ui.available_width());
+                                    ui.set_min_width(240.0_f32);
                                     estilo::titulo_seccao(ui, t.dialogo_pastas, &tema);
                                     let navegou = self.arvore.desenhar(ui);
                                     if let Some(pasta) = navegou {
@@ -347,7 +368,7 @@ impl EstadoFicheiro {
                                 .id_salt("ficheiros_dialogo")
                                 .max_height(240.0_f32)
                                 .show(&mut colunas[1], |ui| {
-                                    ui.set_min_width(ui.available_width());
+                                    ui.set_min_width(280.0_f32);
                                     estilo::titulo_seccao(ui, t.dialogo_ficheiros, &tema);
                                     let ficheiros: Vec<EntradaDialogo> = self
                                         .entradas
@@ -356,7 +377,20 @@ impl EstadoFicheiro {
                                         .cloned()
                                         .collect();
                                     for entrada in ficheiros {
-                                        if ui.selectable_label(false, &entrada.nome).clicked() {
+                                        let clicado = ui
+                                            .horizontal(|ui| {
+                                                match estilo::icone_sistema("text-x-generic") {
+                                                    Some(imagem) => {
+                                                        ui.add(imagem);
+                                                    }
+                                                    None => {
+                                                        ui.label("\u{1f4c4}");
+                                                    }
+                                                }
+                                                ui.selectable_label(false, &entrada.nome).clicked()
+                                            })
+                                            .inner;
+                                        if clicado {
                                             match modo {
                                                 ModoDialogo::Abrir => {
                                                     self.entrada_caminho =
@@ -379,7 +413,7 @@ impl EstadoFicheiro {
                                     estilo::titulo_seccao(ui, t.dialogo_caminho, &tema);
                                     let resp = ui.add(
                                         egui::TextEdit::singleline(&mut self.entrada_caminho)
-                                            .desired_width(ui.available_width())
+                                            .desired_width(460.0_f32)
                                             .hint_text("/home/utilizador/documento.txt"),
                                     );
                                     if resp.lost_focus()
@@ -392,7 +426,7 @@ impl EstadoFicheiro {
                                     estilo::titulo_seccao(ui, t.dialogo_nome, &tema);
                                     let resp = ui.add(
                                         egui::TextEdit::singleline(&mut self.nome_ficheiro)
-                                            .desired_width(ui.available_width())
+                                            .desired_width(460.0_f32)
                                             .hint_text("documento.txt"),
                                     );
                                     if resp.lost_focus()
@@ -415,7 +449,7 @@ impl EstadoFicheiro {
                     });
 
                     let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
+                        ui.set_min_width(560.0_f32);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let pode = match modo {
                                 ModoDialogo::Abrir => !self.entrada_caminho.trim().is_empty(),
@@ -488,7 +522,7 @@ impl EstadoFicheiro {
                     });
 
                     let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
+                        ui.set_min_width(380.0_f32);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.add(estilo::botao_primario(t.fechar, &tema)).clicked() {
                                 fechar_erro = true;
@@ -514,6 +548,7 @@ impl EstadoFicheiro {
                 self.codificacao = cod;
                 self.mtime = fs::metadata(path).ok().and_then(|m| m.modified().ok());
                 self.externo_alterado = false;
+                self.instantaneo = Some(texto.clone());
             }
             Err(e) => {
                 self.erro = Some(format!("Não foi possível abrir o ficheiro: {e}"));
@@ -530,6 +565,7 @@ impl EstadoFicheiro {
                 self.erro = None;
                 self.mtime = fs::metadata(path).ok().and_then(|m| m.modified().ok());
                 self.externo_alterado = false;
+                self.instantaneo = Some(texto.to_owned());
             }
             Err(e) => {
                 self.erro = Some(format!("Não foi possível guardar o ficheiro: {e}"));

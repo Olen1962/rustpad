@@ -2,10 +2,13 @@
 
 use eframe::egui;
 use rustpad::{CorExt, ModoTema, Rgb, Tema, texto_sobre};
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 
 use crate::config::Config;
 
@@ -76,6 +79,60 @@ fn ler_gtk_settings(chave: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Resolve o caminho de um ícone do tema de ícones do sistema (freedesktop),
+/// com cache entre frames; devolve o PNG encontrado, se existir.
+fn caminho_icone(nome: &str) -> Option<PathBuf> {
+    static BASE: OnceLock<Option<String>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<PathBuf>>>> = OnceLock::new();
+    let base = BASE
+        .get_or_init(detetar_pasta_icones_xfce)
+        .as_ref()?
+        .clone();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut mapa = cache.lock().ok()?;
+    if let Some(res) = mapa.get(nome) {
+        return res.clone();
+    }
+    let base = PathBuf::from(base);
+    let ficheiro = format!("{nome}.png");
+    let mut candidatos = vec![base.join(&ficheiro)];
+    if let Some(raiz) = base.ancestors().nth(1) {
+        for tamanho in ["16x16", "22x22", "24x24", "32x32"] {
+            for categoria in ["actions", "places", "mimetypes"] {
+                candidatos.push(raiz.join(tamanho).join(categoria).join(&ficheiro));
+            }
+        }
+    }
+    for raiz in [
+        "/usr/share/icons/hicolor",
+        "/usr/local/share/icons/hicolor",
+        "/usr/share/pixmaps",
+    ] {
+        for tamanho in ["16x16", "22x22", "24x24", "32x32"] {
+            candidatos.push(
+                Path::new(raiz)
+                    .join(tamanho)
+                    .join("actions")
+                    .join(&ficheiro),
+            );
+        }
+        candidatos.push(Path::new(raiz).join(&ficheiro));
+    }
+    let resultado = candidatos.into_iter().find(|c| c.is_file());
+    mapa.insert(nome.to_owned(), resultado.clone());
+    resultado
+}
+
+/// Ícone do tema de sistema, para usar em botões e listas; `None` se não existir.
+pub fn icone_sistema(nome: &str) -> Option<egui::Image<'static>> {
+    let caminho = caminho_icone(nome)?;
+    let uri = format!("file://{}", caminho.display());
+    Some(
+        egui::Image::new(egui::ImageSource::Uri(Cow::Owned(uri)))
+            .max_size(egui::vec2(16.0_f32, 16.0_f32)),
+    )
 }
 
 pub fn detetar_pasta_icones_xfce() -> Option<String> {
