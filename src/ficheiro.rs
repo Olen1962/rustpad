@@ -328,14 +328,14 @@ impl EstadoFicheiro {
                             });
                         });
 
-                        // Árvore de pastas (esquerda) e ficheiros (direita)
+                        // Árvore de pastas (esquerda) e ficheiros (direita), em duas colunas fixas
                         self.arvore.sincronizar(&self.pasta);
-                        ui.horizontal(|ui| {
+                        ui.columns(2, |colunas| {
                             egui::ScrollArea::vertical()
                                 .id_salt("arvore_dialogo")
                                 .max_height(240.0_f32)
-                                .show(ui, |ui| {
-                                    ui.set_min_width(170.0_f32);
+                                .show(&mut colunas[0], |ui| {
+                                    ui.set_min_width(ui.available_width());
                                     estilo::titulo_seccao(ui, t.dialogo_pastas, &tema);
                                     let navegou = self.arvore.desenhar(ui);
                                     if let Some(pasta) = navegou {
@@ -343,13 +343,11 @@ impl EstadoFicheiro {
                                     }
                                 });
 
-                            ui.separator();
-
                             egui::ScrollArea::vertical()
                                 .id_salt("ficheiros_dialogo")
                                 .max_height(240.0_f32)
-                                .show(ui, |ui| {
-                                    ui.set_min_width(220.0_f32);
+                                .show(&mut colunas[1], |ui| {
+                                    ui.set_min_width(ui.available_width());
                                     estilo::titulo_seccao(ui, t.dialogo_ficheiros, &tema);
                                     let ficheiros: Vec<EntradaDialogo> = self
                                         .entradas
