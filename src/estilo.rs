@@ -492,6 +492,10 @@ pub fn aplicar_tema(ctx: &egui::Context, config: &Config) {
     estilo.spacing.item_spacing = egui::vec2(8.0_f32, 6.0_f32);
     estilo.spacing.button_padding = egui::vec2(12.0_f32, 5.0_f32);
     estilo.spacing.window_margin = egui::Margin::same(12.0_f32);
+    // Zonas de redimensionamento mais generosas (o gesto Alt+botão direito
+    // pertence ao gestor de janelas e não chega à aplicação).
+    estilo.interaction.resize_grab_radius_side = 8.0_f32;
+    estilo.interaction.resize_grab_radius_corner = 14.0_f32;
     ctx.set_style(estilo);
 }
 

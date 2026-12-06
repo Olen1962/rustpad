@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 
 use eframe::egui;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::arvore::ArvoreFicheiros;
 use crate::avisos::{Avisos, Pendente, RespostaAviso, RespostaExterno};
 use crate::barra::{self, IconCache};
 use crate::config::{Config, Textos};
@@ -21,6 +23,7 @@ pub struct Editor {
     procura: Procura,
     preferencias: JanelaPreferencias,
     avisos: Avisos,
+    arvore: ArvoreFicheiros,
     icones: IconCache,
     sair: bool,
     caminho_anterior: Option<std::path::PathBuf>,
@@ -40,6 +43,7 @@ impl Editor {
             procura: Procura::default(),
             preferencias: JanelaPreferencias::default(),
             avisos: Avisos::default(),
+            arvore: ArvoreFicheiros::default(),
             icones: IconCache::default(),
             sair: false,
             caminho_anterior: None,
@@ -101,6 +105,17 @@ impl Editor {
         }
         if sair {
             self.pedir_sair();
+        }
+    }
+
+    /// Abre um caminho, pedindo confirmação se houver alterações não guardadas.
+    fn abrir_caminho_seguro(&mut self, path: PathBuf) {
+        if self.ficheiro.modificado {
+            self.avisos.pendente = Some(Pendente::Abrir);
+            self.recente_pendente = Some(path);
+        } else {
+            self.ficheiro.abrir_caminho(&path, &mut self.texto);
+            self.historico.limpar(&self.texto);
         }
     }
 
@@ -281,22 +296,15 @@ impl eframe::App for Editor {
         if res.abrir_preferencias {
             self.preferencias.aberta = true;
         }
-        if let Some(indice) = res.recente {
-            let caminho = self
+        if let Some(indice) = res.recente
+            && let Some(path) = self
                 .config
                 .ficheiros_recentes
                 .get(indice)
                 .cloned()
-                .map(std::path::PathBuf::from);
-            if let Some(path) = caminho {
-                if self.ficheiro.modificado {
-                    self.avisos.pendente = Some(Pendente::Abrir);
-                    self.recente_pendente = Some(path);
-                } else {
-                    self.ficheiro.abrir_caminho(&path, &mut self.texto);
-                    self.historico.limpar(&self.texto);
-                }
-            }
+                .map(std::path::PathBuf::from)
+        {
+            self.abrir_caminho_seguro(path);
         }
         if res.limpar_recentes {
             self.config.limpar_ficheiros_recentes();
@@ -338,6 +346,18 @@ impl eframe::App for Editor {
         }
 
         let tema = estilo::resolver_tema(self.config.modo_tema);
+
+        if self.config.mostrar_arvore {
+            let pasta_atual = self
+                .ficheiro
+                .caminho
+                .as_ref()
+                .and_then(|c| c.parent())
+                .map(std::path::Path::to_path_buf);
+            if let Some(escolhido) = self.arvore.desenhar(ctx, pasta_atual.as_deref(), &tema, &t) {
+                self.abrir_caminho_seguro(escolhido);
+            }
+        }
 
         if self.config.barra_estado {
             egui::TopBottomPanel::bottom("barra_estado")

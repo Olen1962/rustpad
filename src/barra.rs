@@ -691,6 +691,12 @@ pub fn desenhar(
                     {
                         res.ver = AcaoVer::GuardarConfig;
                     }
+                    if ui
+                        .checkbox(&mut config.mostrar_arvore, t.menu_arvore)
+                        .changed()
+                    {
+                        res.ver = AcaoVer::GuardarConfig;
+                    }
                     ui.separator();
                     if ui.button(t.zoom_mais).clicked() {
                         res.ver = AcaoVer::ZoomMais;
