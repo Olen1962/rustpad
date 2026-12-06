@@ -54,7 +54,11 @@ fn ler_xsettings_xml(propriedade: &str) -> Option<String> {
     let resto = &linha[v_ini..];
     let v_fim = resto.find('"')?;
     let valor = resto[..v_fim].trim();
-    if valor.is_empty() { None } else { Some(valor.to_owned()) }
+    if valor.is_empty() {
+        None
+    } else {
+        Some(valor.to_owned())
+    }
 }
 
 fn ler_gtk_settings(chave: &str) -> Option<String> {
@@ -62,12 +66,12 @@ fn ler_gtk_settings(chave: &str) -> Option<String> {
     for sub in ["gtk-3.0/settings.ini", "gtk-4.0/settings.ini"] {
         if let Ok(conteudo) = fs::read_to_string(base.join(sub)) {
             for linha in conteudo.lines() {
-                if let Some((k, v)) = linha.trim().split_once('=') {
-                    if k.trim() == chave {
-                        let val = v.trim();
-                        if !val.is_empty() {
-                            return Some(val.to_owned());
-                        }
+                if let Some((k, v)) = linha.trim().split_once('=')
+                    && k.trim() == chave
+                {
+                    let val = v.trim();
+                    if !val.is_empty() {
+                        return Some(val.to_owned());
                     }
                 }
             }
@@ -141,10 +145,10 @@ pub fn detetar_tamanho_menu_xfce() -> Option<f32> {
 }
 
 fn detetar_prefere_escuro(nome_tema: Option<&str>) -> bool {
-    if let Ok(env_tema) = env::var("GTK_THEME") {
-        if env_tema.to_ascii_lowercase().contains("dark") {
-            return true;
-        }
+    if let Ok(env_tema) = env::var("GTK_THEME")
+        && env_tema.to_ascii_lowercase().contains("dark")
+    {
+        return true;
     }
     if let Some(nome) = nome_tema {
         let lower = nome.to_ascii_lowercase();
@@ -189,7 +193,11 @@ fn ler_xfwm4_xml_tema() -> Option<String> {
     let resto = &linha[v_ini..];
     let v_fim = resto.find('"')?;
     let valor = resto[..v_fim].trim();
-    if valor.is_empty() { None } else { Some(valor.to_owned()) }
+    if valor.is_empty() {
+        None
+    } else {
+        Some(valor.to_owned())
+    }
 }
 
 fn extrair_cor_xpm(caminho: &Path) -> Option<Rgb> {
@@ -233,7 +241,11 @@ fn detetar_barra_titulo_xfce() -> Option<Rgb> {
         if !dir_wm.is_dir() {
             continue;
         }
-        for arq in ["title-1-active.xpm", "title-2-active.xpm", "top-left-active.xpm"] {
+        for arq in [
+            "title-1-active.xpm",
+            "title-2-active.xpm",
+            "top-left-active.xpm",
+        ] {
             if let Some(rgb) = extrair_cor_xpm(&dir_wm.join(arq)) {
                 return Some(rgb);
             }
@@ -243,19 +255,19 @@ fn detetar_barra_titulo_xfce() -> Option<Rgb> {
             for linha in themerc.lines() {
                 if let Some((k, v)) = linha.trim().split_once('=') {
                     let chave = k.trim();
-                    if chave == "active_color_1" || chave == "active_color_2" {
-                        if let Some(rgb) = parse_hex_rgb(v) {
-                            return Some(rgb);
-                        }
+                    if (chave == "active_color_1" || chave == "active_color_2")
+                        && let Some(rgb) = parse_hex_rgb(v)
+                    {
+                        return Some(rgb);
                     }
-                    if chave == "active_text_color" {
-                        if let Some(rgb) = parse_hex_rgb(v) {
-                            let brilho = 0.299_f32 * rgb.0 as f32
-                                + 0.587_f32 * rgb.1 as f32
-                                + 0.114_f32 * rgb.2 as f32;
-                            if brilho > 160.0_f32 {
-                                texto_claro = true;
-                            }
+                    if chave == "active_text_color"
+                        && let Some(rgb) = parse_hex_rgb(v)
+                    {
+                        let brilho = 0.299_f32 * rgb.0 as f32
+                            + 0.587_f32 * rgb.1 as f32
+                            + 0.114_f32 * rgb.2 as f32;
+                        if brilho > 160.0_f32 {
+                            texto_claro = true;
                         }
                     }
                 }
@@ -291,13 +303,11 @@ fn ler_cores_gtk_css(nome_tema: &str) -> HashMap<String, Rgb> {
             if let Ok(conteudo) = fs::read_to_string(ficheiro) {
                 for linha in conteudo.lines() {
                     let l = linha.trim();
-                    if let Some(resto) = l.strip_prefix("@define-color ") {
-                        let mut partes = resto.splitn(2, char::is_whitespace);
-                        if let (Some(nome), Some(valor)) = (partes.next(), partes.next()) {
-                            if let Some(rgb) = parse_hex_rgb(valor) {
-                                mapa.insert(nome.trim().to_owned(), rgb);
-                            }
-                        }
+                    if let Some(resto) = l.strip_prefix("@define-color ")
+                        && let Some((nome, valor)) = resto.split_once(char::is_whitespace)
+                        && let Some(rgb) = parse_hex_rgb(valor)
+                    {
+                        mapa.insert(nome.trim().to_owned(), rgb);
                     }
                 }
                 if !mapa.is_empty() {
@@ -317,20 +327,32 @@ fn resolver_tema_sistema_once() -> Tema {
 
     if let Some(ref nome) = nome_tema {
         let cores = ler_cores_gtk_css(nome);
-        if let Some(&c) = cores.get("theme_bg_color").or_else(|| cores.get("window_bg_color")) {
+        if let Some(&c) = cores
+            .get("theme_bg_color")
+            .or_else(|| cores.get("window_bg_color"))
+        {
             tema.fundo_janela = c;
         }
-        if let Some(&c) = cores.get("theme_base_color").or_else(|| cores.get("view_bg_color")) {
+        if let Some(&c) = cores
+            .get("theme_base_color")
+            .or_else(|| cores.get("view_bg_color"))
+        {
             tema.fundo_texto = c;
             tema.fundo_cartao = c.misturar(tema.fundo_janela, 0.4_f32);
         }
         if let Some(&c) = cores.get("headerbar_bg_color") {
             tema.barra_titulo = c;
         }
-        if let Some(&c) = cores.get("theme_fg_color").or_else(|| cores.get("window_fg_color")) {
+        if let Some(&c) = cores
+            .get("theme_fg_color")
+            .or_else(|| cores.get("window_fg_color"))
+        {
             tema.texto_principal = c;
         }
-        if let Some(&c) = cores.get("theme_selected_bg_color").or_else(|| cores.get("accent_bg_color")) {
+        if let Some(&c) = cores
+            .get("theme_selected_bg_color")
+            .or_else(|| cores.get("accent_bg_color"))
+        {
             tema.destaque = c;
             tema.destaque_hover = c.misturar((255, 255, 255), 0.12_f32);
             tema.destaque_clique = c.misturar((0, 0, 0), 0.15_f32);
@@ -367,7 +389,10 @@ pub fn aplicar_fontes(ctx: &egui::Context, config: &Config) {
 
     estilo.text_styles.insert(
         egui::TextStyle::Small,
-        egui::FontId::new((menu * 0.85_f32).max(9.0_f32), egui::FontFamily::Proportional),
+        egui::FontId::new(
+            (menu * 0.85_f32).max(9.0_f32),
+            egui::FontFamily::Proportional,
+        ),
     );
     estilo.text_styles.insert(
         egui::TextStyle::Body,
@@ -433,7 +458,8 @@ pub fn aplicar_tema(ctx: &egui::Context, config: &Config) {
     visuals.widgets.noninteractive.bg_fill = cor32(tema.fundo_janela);
     visuals.widgets.noninteractive.weak_bg_fill = cor32(tema.fundo_cartao);
     visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.separador));
-    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.texto_principal));
+    visuals.widgets.noninteractive.fg_stroke =
+        egui::Stroke::new(1.0_f32, cor32(tema.texto_principal));
     visuals.widgets.noninteractive.rounding = raio;
 
     visuals.widgets.inactive.bg_fill = cor32(btn_inativo);
@@ -451,7 +477,8 @@ pub fn aplicar_tema(ctx: &egui::Context, config: &Config) {
     visuals.widgets.active.bg_fill = cor32(btn_ativo);
     visuals.widgets.active.weak_bg_fill = cor32(tema.destaque_clique);
     visuals.widgets.active.bg_stroke = egui::Stroke::new(1.5_f32, cor32(tema.destaque));
-    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.5_f32, cor32(texto_sobre(tema.destaque)));
+    visuals.widgets.active.fg_stroke =
+        egui::Stroke::new(1.5_f32, cor32(texto_sobre(tema.destaque)));
     visuals.widgets.active.rounding = raio;
 
     visuals.widgets.open.bg_fill = cor32(tema.popover);
@@ -533,9 +560,17 @@ pub fn cabecalho_dialogo(
                     IconeCabecalho::Preferencias => {
                         p.circle_stroke(c, 4.8_f32, s);
                         p.circle_stroke(c, 1.8_f32, s);
-                        for (dx, dy) in [(0.0_f32, -6.5_f32), (0.0_f32, 6.5_f32), (-6.5_f32, 0.0_f32), (6.5_f32, 0.0_f32)] {
+                        for (dx, dy) in [
+                            (0.0_f32, -6.5_f32),
+                            (0.0_f32, 6.5_f32),
+                            (-6.5_f32, 0.0_f32),
+                            (6.5_f32, 0.0_f32),
+                        ] {
                             p.line_segment(
-                                [egui::pos2(c.x + dx * 0.72_f32, c.y + dy * 0.72_f32), egui::pos2(c.x + dx, c.y + dy)],
+                                [
+                                    egui::pos2(c.x + dx * 0.72_f32, c.y + dy * 0.72_f32),
+                                    egui::pos2(c.x + dx, c.y + dy),
+                                ],
                                 s,
                             );
                         }
@@ -543,7 +578,10 @@ pub fn cabecalho_dialogo(
                     IconeCabecalho::Procura => {
                         p.circle_stroke(egui::pos2(c.x - 1.5_f32, c.y - 1.5_f32), 4.5_f32, s);
                         p.line_segment(
-                            [egui::pos2(c.x + 1.8_f32, c.y + 1.8_f32), egui::pos2(area.right(), area.bottom())],
+                            [
+                                egui::pos2(c.x + 1.8_f32, c.y + 1.8_f32),
+                                egui::pos2(area.right(), area.bottom()),
+                            ],
                             s,
                         );
                     }
@@ -557,19 +595,31 @@ pub fn cabecalho_dialogo(
                     }
                     IconeCabecalho::Aviso => {
                         p.line_segment(
-                            [egui::pos2(c.x, c.y - 5.5_f32), egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32)],
+                            [
+                                egui::pos2(c.x, c.y - 5.5_f32),
+                                egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32),
+                            ],
                             s,
                         );
                         p.line_segment(
-                            [egui::pos2(c.x, c.y - 5.5_f32), egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32)],
+                            [
+                                egui::pos2(c.x, c.y - 5.5_f32),
+                                egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32),
+                            ],
                             s,
                         );
                         p.line_segment(
-                            [egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32), egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32)],
+                            [
+                                egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32),
+                                egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32),
+                            ],
                             s,
                         );
                         p.line_segment(
-                            [egui::pos2(c.x, c.y - 1.5_f32), egui::pos2(c.x, c.y + 1.0_f32)],
+                            [
+                                egui::pos2(c.x, c.y - 1.5_f32),
+                                egui::pos2(c.x, c.y + 1.0_f32),
+                            ],
                             s,
                         );
                         p.circle_filled(egui::pos2(c.x, c.y + 3.0_f32), 1.0_f32, cor_ic);
@@ -577,7 +627,10 @@ pub fn cabecalho_dialogo(
                     IconeCabecalho::Erro => {
                         p.circle_stroke(c, 6.0_f32, s);
                         p.line_segment(
-                            [egui::pos2(c.x, c.y - 3.2_f32), egui::pos2(c.x, c.y + 0.8_f32)],
+                            [
+                                egui::pos2(c.x, c.y - 3.2_f32),
+                                egui::pos2(c.x, c.y + 0.8_f32),
+                            ],
                             s,
                         );
                         p.circle_filled(egui::pos2(c.x, c.y + 3.2_f32), 1.0_f32, cor_ic);
@@ -586,17 +639,11 @@ pub fn cabecalho_dialogo(
             }
 
             let cor_titulo = cor32(texto_sobre(tema.barra_titulo));
-            ui.label(
-                egui::RichText::new(titulo)
-                    .strong()
-                    .color(cor_titulo),
-            );
+            ui.label(egui::RichText::new(titulo).strong().color(cor_titulo));
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let btn = egui::Button::new(
-                    egui::RichText::new("✕").color(cor_titulo),
-                )
-                .frame(false);
+                let btn =
+                    egui::Button::new(egui::RichText::new("✕").color(cor_titulo)).frame(false);
                 if ui.add(btn).clicked() {
                     clicou_fechar = true;
                 }
@@ -689,7 +736,9 @@ pub fn botao_segmento(texto: &str, ativo: bool, tema: &Tema) -> egui::Button<'st
         )
     };
     let rt = if ativo {
-        egui::RichText::new(texto.to_owned()).strong().color(cor_txt)
+        egui::RichText::new(texto.to_owned())
+            .strong()
+            .color(cor_txt)
     } else {
         egui::RichText::new(texto.to_owned()).color(cor_txt)
     };

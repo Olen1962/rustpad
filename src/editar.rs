@@ -45,7 +45,10 @@ impl Operacao {
             return false;
         }
         if texto[self.inicio..].starts_with(&self.removido) {
-            texto.replace_range(self.inicio..self.inicio + self.removido.len(), &self.inserido);
+            texto.replace_range(
+                self.inicio..self.inicio + self.removido.len(),
+                &self.inserido,
+            );
             true
         } else {
             false
@@ -63,7 +66,11 @@ struct Passo {
 
 impl Passo {
     fn inverter(&self) -> Vec<Operacao> {
-        self.operacoes.iter().rev().map(Operacao::inverter).collect()
+        self.operacoes
+            .iter()
+            .rev()
+            .map(Operacao::inverter)
+            .collect()
     }
 
     fn aplicar(&self, texto: &mut String) -> bool {
@@ -73,23 +80,13 @@ impl Passo {
 
 /// Histórico de desfazer/refazer baseado em diferenças: guarda apenas os
 /// fragmentos alterados, agrupados por operação, com limite de memória.
+#[derive(Default)]
 pub struct Historico {
     desfazer: Vec<Passo>,
     refazer: Vec<Passo>,
     /// Último estado conhecido do texto, para calcular diferenças.
     base: String,
     bytes_desfazer: usize,
-}
-
-impl Default for Historico {
-    fn default() -> Self {
-        Self {
-            desfazer: Vec::new(),
-            refazer: Vec::new(),
-            base: String::new(),
-            bytes_desfazer: 0,
-        }
-    }
 }
 
 /// Calcula a operação que transforma `antes` em `depois`, usando o maior
@@ -142,14 +139,14 @@ impl Historico {
 
         let agora = Instant::now();
         let bytes_op = op.removido.len() + op.inserido.len();
-        if let Some(ultimo) = self.desfazer.last_mut() {
-            if agora.duration_since(ultimo.instante) <= JANELA_AGRUPAMENTO {
-                ultimo.operacoes.push(op);
-                ultimo.bytes += bytes_op;
-                ultimo.instante = agora;
-                self.podar();
-                return;
-            }
+        if let Some(ultimo) = self.desfazer.last_mut()
+            && agora.duration_since(ultimo.instante) <= JANELA_AGRUPAMENTO
+        {
+            ultimo.operacoes.push(op);
+            ultimo.bytes += bytes_op;
+            ultimo.instante = agora;
+            self.podar();
+            return;
         }
 
         self.desfazer.push(Passo {
@@ -250,7 +247,17 @@ mod testes {
         let mut hist = Historico::default();
         let mut texto = String::new();
 
-        for parcial in ["O", "Ol", "Ola", "Ola ", "Ola m", "Ola mu", "Ola mun", "Ola mund", "Ola mundo"] {
+        for parcial in [
+            "O",
+            "Ol",
+            "Ola",
+            "Ola ",
+            "Ola m",
+            "Ola mu",
+            "Ola mun",
+            "Ola mund",
+            "Ola mundo",
+        ] {
             texto = parcial.to_owned();
             hist.registar(&texto);
         }

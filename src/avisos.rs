@@ -80,10 +80,7 @@ impl Avisos {
                 let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add(estilo::botao_primario(t.guardar, &tema))
-                            .clicked()
-                        {
+                        if ui.add(estilo::botao_primario(t.guardar, &tema)).clicked() {
                             resposta = Some(RespostaAviso::Guardar);
                         }
                         if ui.button(t.descartar).clicked() {
@@ -141,8 +138,7 @@ impl Avisos {
                     estilo::cartao_grupo(&tema).show(ui, |ui| {
                         ui.set_min_width(344.0_f32);
                         ui.label(
-                            egui::RichText::new(t.aviso_externo)
-                                .color(cor32(tema.texto_principal)),
+                            egui::RichText::new(t.aviso_externo).color(cor32(tema.texto_principal)),
                         );
                     });
                 });

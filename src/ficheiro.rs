@@ -140,10 +140,10 @@ impl EstadoFicheiro {
     }
 
     pub fn guardar_se_possivel(&mut self, texto: &str) {
-        if let Some(ref path) = self.caminho.clone() {
-            if self.modificado {
-                self.gravar(path, texto);
-            }
+        if self.modificado
+            && let Some(path) = self.caminho.clone()
+        {
+            self.gravar(&path, texto);
         }
     }
 
@@ -203,7 +203,12 @@ impl EstadoFicheiro {
                 .frame(estilo::frame_dialogo(&tema))
                 .show(ctx, |ui| {
                     ui.set_width(420.0_f32);
-                    if estilo::cabecalho_dialogo(ui, estilo::IconeCabecalho::Ficheiro, titulo, &tema) {
+                    if estilo::cabecalho_dialogo(
+                        ui,
+                        estilo::IconeCabecalho::Ficheiro,
+                        titulo,
+                        &tema,
+                    ) {
                         cancelar = true;
                     }
 
@@ -276,11 +281,7 @@ impl EstadoFicheiro {
                     estilo::corpo_dialogo().show(ui, |ui| {
                         estilo::cartao_grupo(&tema).show(ui, |ui| {
                             ui.set_min_width(328.0_f32);
-                            ui.label(
-                                egui::RichText::new(msg)
-                                    .color(cor32(tema.perigo))
-                                    .strong(),
-                            );
+                            ui.label(egui::RichText::new(msg).color(cor32(tema.perigo)).strong());
                         });
                     });
 

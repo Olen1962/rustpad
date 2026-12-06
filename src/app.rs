@@ -82,7 +82,8 @@ impl Editor {
             self.pedir_abrir();
         }
         if guardar {
-            self.ficheiro.executar(AcaoFicheiro::Guardar, &mut self.texto);
+            self.ficheiro
+                .executar(AcaoFicheiro::Guardar, &mut self.texto);
         }
         if procura {
             self.procura.aberta = !self.procura.aberta;
@@ -91,10 +92,12 @@ impl Editor {
             self.preferencias.aberta = !self.preferencias.aberta;
         }
         if desfazer {
-            self.historico.executar(AcaoEditar::Desfazer, &mut self.texto);
+            self.historico
+                .executar(AcaoEditar::Desfazer, &mut self.texto);
         }
         if refazer {
-            self.historico.executar(AcaoEditar::Refazer, &mut self.texto);
+            self.historico
+                .executar(AcaoEditar::Refazer, &mut self.texto);
         }
         if sair {
             self.pedir_sair();
@@ -303,7 +306,10 @@ impl eframe::App for Editor {
             estilo::aplicar_fontes(ctx, &self.config);
         }
 
-        if let Some(resposta) = self.avisos.desenhar_pendente(ctx, self.config.modo_tema, &t) {
+        if let Some(resposta) = self
+            .avisos
+            .desenhar_pendente(ctx, self.config.modo_tema, &t)
+        {
             self.responder_aviso(resposta);
         }
 
@@ -346,17 +352,20 @@ impl eframe::App for Editor {
                             .color(cor32(tema.texto_secundario)),
                         );
                         if ui.available_width() > 20.0_f32 {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "{} \u{b7} {:?}",
-                                        self.config.idioma.nome(),
-                                        tema.modo
-                                    ))
-                                    .small()
-                                    .color(cor32(tema.destaque)),
-                                );
-                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{} \u{b7} {:?}",
+                                            self.config.idioma.nome(),
+                                            tema.modo
+                                        ))
+                                        .small()
+                                        .color(cor32(tema.destaque)),
+                                    );
+                                },
+                            );
                         }
                     });
                 });
@@ -402,7 +411,7 @@ impl eframe::App for Editor {
                             largura_editor = (largura_painel
                                 - resp_num.rect.width()
                                 - ui.spacing().item_spacing.x)
-                            .max(40.0_f32);
+                                .max(40.0_f32);
                         }
 
                         let mut layouter = |ui: &egui::Ui, texto_buf: &str, wrap_width: f32| {
@@ -453,13 +462,12 @@ impl eframe::App for Editor {
             self.icones.invalidar();
         }
 
-        if self.pendente_apos_guardar.is_some()
+        if let Some(pendente) = self.pendente_apos_guardar
             && self.ficheiro.caminho.is_some()
             && !self.ficheiro.modificado
         {
-            if let Some(pendente) = self.pendente_apos_guardar.take() {
-                self.concluir_pendente(pendente);
-            }
+            self.pendente_apos_guardar = None;
+            self.concluir_pendente(pendente);
         }
     }
 }

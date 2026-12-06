@@ -411,17 +411,17 @@ impl Config {
                         }
                     }
                     "tamanho_fonte" => {
-                        if let Ok(n) = v.parse::<f32>() {
-                            if n.is_finite() {
-                                cfg.tamanho_fonte = n.clamp(9.0_f32, 32.0_f32);
-                            }
+                        if let Ok(n) = v.parse::<f32>()
+                            && n.is_finite()
+                        {
+                            cfg.tamanho_fonte = n.clamp(9.0_f32, 32.0_f32);
                         }
                     }
                     "tamanho_menu" => {
-                        if let Ok(n) = v.parse::<f32>() {
-                            if n.is_finite() {
-                                cfg.tamanho_menu = n.clamp(10.0_f32, 26.0_f32);
-                            }
+                        if let Ok(n) = v.parse::<f32>()
+                            && n.is_finite()
+                        {
+                            cfg.tamanho_menu = n.clamp(10.0_f32, 26.0_f32);
                         }
                     }
                     "pasta_icones" => {
@@ -447,10 +447,10 @@ impl Config {
                             cfg.autosave_segundos = n.clamp(5, 600);
                         }
                     }
-                    "ficheiro_recente" => {
-                        if !v.is_empty() && !cfg.ficheiros_recentes.contains(&v.to_owned()) {
-                            cfg.ficheiros_recentes.push(v.to_owned());
-                        }
+                    "ficheiro_recente"
+                        if !v.is_empty() && !cfg.ficheiros_recentes.contains(&v.to_owned()) =>
+                    {
+                        cfg.ficheiros_recentes.push(v.to_owned());
                     }
                     _ => {}
                 }

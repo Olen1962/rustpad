@@ -487,7 +487,7 @@ pub mod paleta {
     pub const ESCURO_3: Rgb = (61, 56, 70); // #3d3846
     pub const ESCURO_4: Rgb = (36, 31, 49); // #241f31
     pub const ESCURO_5: Rgb = (0, 0, 0); // #000000
-                                         // --- Superfícies, bordas e widgets GTK ---
+    // --- Superfícies, bordas e widgets GTK ---
     pub const JANELA_FUNDO_CLARO: Rgb = (250, 250, 250); // #fafafa
     pub const JANELA_FUNDO_ESCURO: Rgb = (36, 36, 36); // #242424
     pub const BARRA_TITULO_CLARA: Rgb = (235, 235, 235); // #ebebeb
@@ -503,7 +503,7 @@ pub mod paleta {
     pub const TEXTO_SECUNDARIO_ESCURO: Rgb = (154, 153, 150); // #9a9996
     pub const TEXTO_DESATIVADO_CLARO: Rgb = (146, 149, 149); // #929595
     pub const TEXTO_DESATIVADO_ESCURO: Rgb = (104, 104, 104); // #686868
-                                                             // --- Temas GTK clássicos (Tango, Clearlooks, Raleigh, Ubuntu) ---
+    // --- Temas GTK clássicos (Tango, Clearlooks, Raleigh, Ubuntu) ---
     pub const TANGO_CEU_CLARO: Rgb = (114, 159, 207); // #729fcf
     pub const TANGO_CEU_MEDIO: Rgb = (52, 101, 164); // #3465a4
     pub const TANGO_CEU_ESCURO: Rgb = (32, 74, 135); // #204a87
