@@ -41,8 +41,8 @@ use std::sync::Arc;
 use eframe::egui;
 use egui::{
     Align, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id,
-    Layout, Margin, Pos2, Rect, Response, Sense, Shadow, Stroke, StrokeKind, Style, TextStyle,
-    Ui, Vec2, ViewportCommand, Visuals, Widget,
+    Layout, Margin, Pos2, Rect, Response, Sense, Shadow, Stroke, StrokeKind, Style, TextStyle, Ui,
+    Vec2, ViewportCommand, Visuals, Widget,
 };
 
 // -----------------------------------------------------------------------------
@@ -439,26 +439,26 @@ impl Gtk4Config {
                 dark = true;
             }
         }
-        if !dark {
-            if let Ok(home) = env::var("HOME") {
-                let p4 = Path::new(&home).join(".config/gtk-4.0/settings.ini");
-                if let Ok(txt) = fs::read_to_string(p4) {
-                    if txt.contains("gtk-application-prefer-dark-theme=1")
-                        || txt.contains("gtk-application-prefer-dark-theme=true")
-                    {
-                        dark = true;
-                    }
-                }
+        if !dark && let Ok(home) = env::var("HOME") {
+            let p4 = Path::new(&home).join(".config/gtk-4.0/settings.ini");
+            if let Ok(txt) = fs::read_to_string(p4)
+                && (txt.contains("gtk-application-prefer-dark-theme=1")
+                    || txt.contains("gtk-application-prefer-dark-theme=true"))
+            {
+                dark = true;
             }
         }
-        if let Ok(scale) = env::var("GDK_SCALE") {
-            if let Ok(s) = scale.trim().parse::<f32>() {
-                if (0.5..=4.0).contains(&s) {
-                    self.scale_factor = s;
-                }
-            }
+        if let Ok(scale) = env::var("GDK_SCALE")
+            && let Ok(s) = scale.trim().parse::<f32>()
+            && (0.5..=4.0).contains(&s)
+        {
+            self.scale_factor = s;
         }
-        self.scheme = if dark { ColorScheme::Dark } else { ColorScheme::Light };
+        self.scheme = if dark {
+            ColorScheme::Dark
+        } else {
+            ColorScheme::Light
+        };
         self.rebuild_palette();
         self
     }
@@ -551,13 +551,23 @@ impl Gtk4Config {
             offset: [0, 8],
             blur: 24,
             spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, if visuals.dark_mode { 115 } else { 32 }),
+            color: Color32::from_rgba_unmultiplied(
+                0,
+                0,
+                0,
+                if visuals.dark_mode { 115 } else { 32 },
+            ),
         };
         visuals.popup_shadow = Shadow {
             offset: [0, 4],
             blur: 16,
             spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, if visuals.dark_mode { 95 } else { 26 }),
+            color: Color32::from_rgba_unmultiplied(
+                0,
+                0,
+                0,
+                if visuals.dark_mode { 95 } else { 26 },
+            ),
         };
 
         // Estados de widget estilo Libadwaita (superfícies limpas, sem bordas pesadas)
@@ -625,16 +635,43 @@ impl Gtk4Config {
         let mono = (self.monospace_size_pt * (96.0 / 72.0)).clamp(11.0, 20.0);
 
         style.text_styles = [
-            (TextStyle::Small, FontId::new(base * 0.85, FontFamily::Proportional)),
+            (
+                TextStyle::Small,
+                FontId::new(base * 0.85, FontFamily::Proportional),
+            ),
             (TextStyle::Body, FontId::new(base, FontFamily::Proportional)),
-            (TextStyle::Button, FontId::new(base, FontFamily::Proportional)),
-            (TextStyle::Heading, FontId::new(base * 1.15, FontFamily::Proportional)),
-            (TextStyle::Monospace, FontId::new(mono, FontFamily::Monospace)),
-            (TextStyle::Name("Title1".into()), FontId::new(base * 1.75, FontFamily::Proportional)),
-            (TextStyle::Name("Title2".into()), FontId::new(base * 1.40, FontFamily::Proportional)),
-            (TextStyle::Name("Title3".into()), FontId::new(base * 1.20, FontFamily::Proportional)),
-            (TextStyle::Name("Title4".into()), FontId::new(base * 1.07, FontFamily::Proportional)),
-            (TextStyle::Name("Caption".into()), FontId::new(base * 0.82, FontFamily::Proportional)),
+            (
+                TextStyle::Button,
+                FontId::new(base, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Heading,
+                FontId::new(base * 1.15, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Monospace,
+                FontId::new(mono, FontFamily::Monospace),
+            ),
+            (
+                TextStyle::Name("Title1".into()),
+                FontId::new(base * 1.75, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Name("Title2".into()),
+                FontId::new(base * 1.40, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Name("Title3".into()),
+                FontId::new(base * 1.20, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Name("Title4".into()),
+                FontId::new(base * 1.07, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Name("Caption".into()),
+                FontId::new(base * 0.82, FontFamily::Proportional),
+            ),
         ]
         .into();
 
@@ -648,9 +685,10 @@ impl Gtk4Config {
         let mut fonts = FontDefinitions::default();
 
         if let Some(bytes) = resolve_font_bytes(&self.font_family, false) {
-            fonts
-                .font_data
-                .insert("gtk4_sans".to_string(), Arc::new(FontData::from_owned(bytes)));
+            fonts.font_data.insert(
+                "gtk4_sans".to_string(),
+                Arc::new(FontData::from_owned(bytes)),
+            );
             fonts
                 .families
                 .entry(FontFamily::Proportional)
@@ -659,9 +697,10 @@ impl Gtk4Config {
         }
 
         if let Some(bytes) = resolve_font_bytes(&self.monospace_family, true) {
-            fonts
-                .font_data
-                .insert("gtk4_mono".to_string(), Arc::new(FontData::from_owned(bytes)));
+            fonts.font_data.insert(
+                "gtk4_mono".to_string(),
+                Arc::new(FontData::from_owned(bytes)),
+            );
             fonts
                 .families
                 .entry(FontFamily::Monospace)
@@ -682,20 +721,21 @@ fn resolve_font_bytes(family: &str, monospace: bool) -> Option<Vec<u8>> {
     if let Ok(out) = Command::new("fc-match")
         .args(["-f", "%{file}", family])
         .output()
+        && out.status.success()
     {
-        if out.status.success() {
-            let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let path = Path::new(&p);
-            if path.exists()
-                && matches!(
-                    path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).as_deref(),
-                    Some("ttf") | Some("otf")
-                )
-            {
-                if let Ok(bytes) = fs::read(path) {
-                    return Some(bytes);
-                }
-            }
+        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let path = Path::new(&p);
+        if path.exists()
+            && matches!(
+                path.extension()
+                    .and_then(|e| e.to_str())
+                    .map(|s| s.to_ascii_lowercase())
+                    .as_deref(),
+                Some("ttf") | Some("otf")
+            )
+            && let Ok(bytes) = fs::read(path)
+        {
+            return Some(bytes);
         }
     }
 
@@ -728,10 +768,7 @@ pub mod gtk4 {
     use super::*;
 
     /// Envolve o conteúdo da janela com borda arredondada e fundo `window_bg` para CSD perfeito
-    pub fn adw_application_window(
-        ctx: &Context,
-        add_contents: impl FnOnce(&mut Ui),
-    ) {
+    pub fn adw_application_window(ctx: &Context, add_contents: impl FnOnce(&mut Ui)) {
         let cfg = active_config(ctx);
         let p = &cfg.palette;
         egui::CentralPanel::default()
@@ -773,7 +810,8 @@ pub mod gtk4 {
         }
         if cfg.use_csd && drag_resp.double_clicked() {
             let is_max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-            ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!is_max));
+            ui.ctx()
+                .send_viewport_cmd(ViewportCommand::Maximized(!is_max));
         }
 
         let top_radius = if cfg.use_csd {
@@ -880,35 +918,35 @@ pub mod gtk4 {
         match kind {
             WindowButton::Close => {
                 let d = 3.5;
-                ui.painter().line_segment([c + Vec2::new(-d, -d), c + Vec2::new(d, d)], stroke);
-                ui.painter().line_segment([c + Vec2::new(d, -d), c + Vec2::new(-d, d)], stroke);
+                ui.painter()
+                    .line_segment([c + Vec2::new(-d, -d), c + Vec2::new(d, d)], stroke);
+                ui.painter()
+                    .line_segment([c + Vec2::new(d, -d), c + Vec2::new(-d, d)], stroke);
                 if resp.clicked() {
                     ui.ctx().send_viewport_cmd(ViewportCommand::Close);
                 }
             }
             WindowButton::Maximize => {
                 let b = Rect::from_center_size(c, Vec2::splat(7.2));
-                ui.painter().rect_stroke(b, CornerRadius::same(1), stroke, StrokeKind::Inside);
+                ui.painter()
+                    .rect_stroke(b, CornerRadius::same(1), stroke, StrokeKind::Inside);
                 if resp.clicked() {
                     let is_max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-                    ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!is_max));
+                    ui.ctx()
+                        .send_viewport_cmd(ViewportCommand::Maximized(!is_max));
                 }
             }
             WindowButton::Minimize => {
-                ui.painter().line_segment(
-                    [c + Vec2::new(-3.8, 3.0), c + Vec2::new(3.8, 3.0)],
-                    stroke,
-                );
+                ui.painter()
+                    .line_segment([c + Vec2::new(-3.8, 3.0), c + Vec2::new(3.8, 3.0)], stroke);
                 if resp.clicked() {
                     ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
                 }
             }
             WindowButton::Menu => {
                 for dy in [-3.0, 0.0, 3.0] {
-                    ui.painter().line_segment(
-                        [c + Vec2::new(-4.0, dy), c + Vec2::new(4.0, dy)],
-                        stroke,
-                    );
+                    ui.painter()
+                        .line_segment([c + Vec2::new(-4.0, dy), c + Vec2::new(4.0, dy)], stroke);
                 }
             }
         }
@@ -948,7 +986,8 @@ pub mod gtk4 {
                 CornerRadius::ZERO
             };
 
-            ui.painter().rect_filled(sidebar_rect, sb_radius, p.sidebar_bg);
+            ui.painter()
+                .rect_filled(sidebar_rect, sb_radius, p.sidebar_bg);
             ui.painter().line_segment(
                 [
                     Pos2::new(sidebar_rect.right(), sidebar_rect.top()),
@@ -1031,7 +1070,12 @@ pub mod gtk4 {
 
         ui.vertical(|ui| {
             if let Some(t) = title {
-                ui.label(egui::RichText::new(t).strong().size(15.0).color(p.window_fg));
+                ui.label(
+                    egui::RichText::new(t)
+                        .strong()
+                        .size(15.0)
+                        .color(p.window_fg),
+                );
             }
             if let Some(d) = description {
                 ui.label(egui::RichText::new(d).size(12.5).color(p.muted_fg));
@@ -1145,7 +1189,11 @@ pub mod gtk4 {
                     *value -= 1;
                     changed = true;
                 }
-                ui.label(egui::RichText::new(value.to_string()).monospace().size(13.5));
+                ui.label(
+                    egui::RichText::new(value.to_string())
+                        .monospace()
+                        .size(13.5),
+                );
                 if gtk_button_flat(ui, "+").clicked() && *value < max {
                     *value += 1;
                     changed = true;
@@ -1203,7 +1251,10 @@ pub mod gtk4 {
         let cfg = active_config(ui.ctx());
         let p = &cfg.palette;
         let state_id = ui.make_persistent_id(id_salt);
-        let mut open = ui.ctx().data(|d| d.get_temp::<bool>(state_id)).unwrap_or(false);
+        let mut open = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(state_id))
+            .unwrap_or(false);
 
         egui::Frame::NONE
             .inner_margin(Margin::symmetric(16, 12))
@@ -1248,7 +1299,8 @@ pub mod gtk4 {
     }
 
     fn draw_row_divider(ui: &mut Ui, color: Color32) {
-        let (sep_rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+        let (sep_rect, _) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
         ui.painter().line_segment(
             [sep_rect.left_center(), sep_rect.right_center()],
             Stroke::new(1.0_f32, color),
@@ -1269,7 +1321,8 @@ pub mod gtk4 {
         let t = ui.ctx().animate_bool_responsive(response.id, *on);
         let track = if *on { p.accent_bg } else { p.button_active_bg };
 
-        ui.painter().rect_filled(rect, CornerRadius::same(13), track);
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(13), track);
 
         let knob_r = 10.0;
         let x = egui::lerp((rect.left() + 13.0)..=(rect.right() - 13.0), t);
@@ -1360,14 +1413,19 @@ pub mod gtk4 {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for (idx, lbl) in labels.iter().enumerate() {
                         let active = *selected == idx;
-                        let fill = if active { p.card_bg } else { Color32::TRANSPARENT };
+                        let fill = if active {
+                            p.card_bg
+                        } else {
+                            Color32::TRANSPARENT
+                        };
                         let txt = if active { p.window_fg } else { p.muted_fg };
-                        let btn = egui::Button::new(egui::RichText::new(*lbl).color(txt).size(13.0))
-                            .fill(fill)
-                            .stroke(Stroke::NONE)
-                            .corner_radius(CornerRadius::same(cfg.widget_radius))
-                            .min_size(Vec2::new(68.0, 28.0))
-                            .ui(ui);
+                        let btn =
+                            egui::Button::new(egui::RichText::new(*lbl).color(txt).size(13.0))
+                                .fill(fill)
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(cfg.widget_radius))
+                                .min_size(Vec2::new(68.0, 28.0))
+                                .ui(ui);
                         if btn.clicked() && !active {
                             *selected = idx;
                             changed = true;
@@ -1383,7 +1441,8 @@ pub mod gtk4 {
     pub fn gtk_sidebar_item(ui: &mut Ui, label: &str, selected: bool) -> Response {
         let cfg = active_config(ui.ctx());
         let p = &cfg.palette;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::click());
+        let (rect, resp) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::click());
 
         let bg = if selected {
             p.button_active_bg
@@ -1446,12 +1505,15 @@ pub mod gtk4 {
         let cfg = active_config(ui.ctx());
         let p = &cfg.palette;
         let clamped = fraction.clamp(0.0, 1.0);
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), Sense::hover());
-        ui.painter().rect_filled(rect, CornerRadius::same(3), p.button_bg);
+        let (rect, _) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), Sense::hover());
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(3), p.button_bg);
         if clamped > 0.0 {
             let mut fill_rect = rect;
             fill_rect.set_width(rect.width() * clamped);
-            ui.painter().rect_filled(fill_rect, CornerRadius::same(3), p.accent_bg);
+            ui.painter()
+                .rect_filled(fill_rect, CornerRadius::same(3), p.accent_bg);
         }
     }
 
@@ -1469,14 +1531,16 @@ pub mod gtk4 {
         let start_angle = time * 4.5;
         let arc_len = TAU * 0.65;
 
-        ui.painter().circle_stroke(center, radius, Stroke::new(2.5_f32, p.button_bg));
+        ui.painter()
+            .circle_stroke(center, radius, Stroke::new(2.5_f32, p.button_bg));
         let pts: Vec<Pos2> = (0..=segments)
             .map(|i| {
                 let a = start_angle + (i as f32 / segments as f32) * arc_len;
                 center + Vec2::new(a.cos(), a.sin()) * radius
             })
             .collect();
-        ui.painter().add(egui::Shape::line(pts, Stroke::new(2.5_f32, p.accent_bg)));
+        ui.painter()
+            .add(egui::Shape::line(pts, Stroke::new(2.5_f32, p.accent_bg)));
     }
 
     /// `AdwStatusPage` (página de boas-vindas / estado vazio estilo GNOME)
@@ -1502,7 +1566,11 @@ pub mod gtk4 {
                     .color(p.window_fg),
             );
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(description).size(14.0).color(p.muted_fg));
+            ui.label(
+                egui::RichText::new(description)
+                    .size(14.0)
+                    .color(p.muted_fg),
+            );
             if let Some(lbl) = cta_label {
                 ui.add_space(16.0);
                 if gtk_button_pill(ui, lbl, true).clicked() {
@@ -1557,7 +1625,11 @@ pub mod gtk4 {
                         color: Color32::from_rgba_unmultiplied(0, 0, 0, 80),
                     })
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new(message).color(Color32::WHITE).size(13.5));
+                        ui.label(
+                            egui::RichText::new(message)
+                                .color(Color32::WHITE)
+                                .size(13.5),
+                        );
                     });
             });
     }
@@ -1571,11 +1643,11 @@ pub type Gtk4AppConfig = Gtk4Config;
 
 pub mod gtk4_widgets {
     pub use super::gtk4::{
-        adw_application_window, adw_banner, adw_clamp, adw_expander_row, adw_header_bar,
-        adw_navigation_split_view, adw_preferences_group, adw_spinner, adw_status_page,
-        adw_toast, adw_toast as gtk_toast, gtk_button, gtk_button_destructive, gtk_button_flat,
-        gtk_button_pill, gtk_button_suggested, gtk_linked_tabs, gtk_progress_bar,
-        gtk_search_entry, gtk_sidebar_item, gtk_switch, AdwSplitView,
+        AdwSplitView, adw_application_window, adw_banner, adw_clamp, adw_expander_row,
+        adw_header_bar, adw_navigation_split_view, adw_preferences_group, adw_spinner,
+        adw_status_page, adw_toast, adw_toast as gtk_toast, gtk_button, gtk_button_destructive,
+        gtk_button_flat, gtk_button_pill, gtk_button_suggested, gtk_linked_tabs, gtk_progress_bar,
+        gtk_search_entry, gtk_sidebar_item, gtk_switch,
     };
 
     use eframe::egui;
