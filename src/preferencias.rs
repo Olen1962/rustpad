@@ -53,11 +53,13 @@ impl JanelaPreferencias {
             .id(egui::Id::new("janela_preferencias_rustpad"))
             .title_bar(false)
             .collapsible(false)
-            .resizable(false)
-            .fixed_size(egui::vec2(LARGURA_JANELA, 0.0_f32))
+            .movable(true)
+            .resizable(true)
+            .default_size(egui::vec2(LARGURA_JANELA, 0.0_f32))
+            .min_width(400.0_f32)
             .frame(estilo::frame_dialogo(&tema))
             .show(ctx, |ui| {
-                ui.set_width(LARGURA_JANELA);
+                ui.set_min_width(LARGURA_JANELA);
 
                 if estilo::cabecalho_dialogo(
                     ui,
@@ -355,10 +357,12 @@ impl JanelaPreferencias {
                                         ui.label(t.prefs_autosave_segundos);
                                         if ui
                                             .add(
-                                                egui::DragValue::new(&mut config.autosave_segundos)
-                                                    .range(5..=600)
-                                                    .speed(1.0_f32)
-                                                    .suffix(" s"),
+                                                egui::Slider::new(
+                                                    &mut config.autosave_segundos,
+                                                    5..=600,
+                                                )
+                                                .suffix(" s")
+                                                .step_by(5.0_f64),
                                             )
                                             .changed()
                                         {

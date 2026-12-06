@@ -55,11 +55,13 @@ impl Procura {
             .id(egui::Id::new("janela_procura_rustpad"))
             .title_bar(false)
             .collapsible(false)
-            .resizable(false)
-            .fixed_size(egui::vec2(400.0_f32, 0.0_f32))
+            .movable(true)
+            .resizable(true)
+            .default_size(egui::vec2(400.0_f32, 0.0_f32))
+            .min_width(340.0_f32)
             .frame(estilo::frame_dialogo(&tema))
             .show(ctx, |ui| {
-                ui.set_width(400.0_f32);
+                ui.set_min_width(400.0_f32);
                 if estilo::cabecalho_dialogo(
                     ui,
                     estilo::IconeCabecalho::Procura,
@@ -84,7 +86,7 @@ impl Procura {
                                 );
                                 ui.add(
                                     egui::TextEdit::singleline(&mut self.termo)
-                                        .desired_width(256.0_f32)
+                                        .desired_width(ui.available_width().clamp(256.0, 480.0))
                                         .hint_text(t.dica_procurar),
                                 );
                                 ui.end_row();
@@ -95,7 +97,7 @@ impl Procura {
                                 );
                                 ui.add(
                                     egui::TextEdit::singleline(&mut self.substituir_por)
-                                        .desired_width(256.0_f32)
+                                        .desired_width(ui.available_width().clamp(256.0, 480.0))
                                         .hint_text(t.dica_substituir),
                                 );
                                 ui.end_row();

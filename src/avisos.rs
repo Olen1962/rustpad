@@ -53,11 +53,13 @@ impl Avisos {
             .id(egui::Id::new("dialogo_aviso_rustpad"))
             .title_bar(false)
             .collapsible(false)
-            .resizable(false)
-            .fixed_size(egui::vec2(400.0_f32, 0.0_f32))
+            .movable(true)
+            .resizable(true)
+            .default_size(egui::vec2(400.0_f32, 0.0_f32))
+            .min_width(340.0_f32)
             .frame(estilo::frame_dialogo(&tema))
             .show(ctx, |ui| {
-                ui.set_width(400.0_f32);
+                ui.set_min_width(400.0_f32);
                 if estilo::cabecalho_dialogo(
                     ui,
                     estilo::IconeCabecalho::Aviso,
@@ -120,11 +122,13 @@ impl Avisos {
             .id(egui::Id::new("dialogo_externo_rustpad"))
             .title_bar(false)
             .collapsible(false)
-            .resizable(false)
-            .fixed_size(egui::vec2(400.0_f32, 0.0_f32))
+            .movable(true)
+            .resizable(true)
+            .default_size(egui::vec2(400.0_f32, 0.0_f32))
+            .min_width(340.0_f32)
             .frame(estilo::frame_dialogo(&tema))
             .show(ctx, |ui| {
-                ui.set_width(400.0_f32);
+                ui.set_min_width(400.0_f32);
                 if estilo::cabecalho_dialogo(
                     ui,
                     estilo::IconeCabecalho::Aviso,

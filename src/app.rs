@@ -211,10 +211,14 @@ impl Editor {
     }
 
     /// Guarda automaticamente quando o intervalo expira.
+    /// Fica suspenso enquanto houver avisos à espera de resposta,
+    /// para não sobrescrever o ficheiro sem decisão do utilizador.
     fn processar_autosave(&mut self) {
         if !self.config.guardar_automatico
             || !self.ficheiro.modificado
             || self.ficheiro.caminho.is_none()
+            || self.avisos.pendente.is_some()
+            || self.avisos.externo
         {
             return;
         }
@@ -226,7 +230,14 @@ impl Editor {
     }
 
     /// Deteta alterações externas ao ficheiro (verificação por segundo).
-    fn verificar_externo(&mut self) {
+    fn verificar_externo(&mut self, ctx: &egui::Context) {
+        let Some(ref _caminho) = self.ficheiro.caminho else {
+            return;
+        };
+        ctx.request_repaint_after(Duration::from_secs(1));
+        if self.avisos.externo || self.avisos.pendente.is_some() {
+            return;
+        }
         if self.ultima_verificacao_externa.elapsed() < Duration::from_secs(1) {
             return;
         }
@@ -313,7 +324,7 @@ impl eframe::App for Editor {
             self.responder_aviso(resposta);
         }
 
-        self.verificar_externo();
+        self.verificar_externo(ctx);
         if let Some(resposta) = self.avisos.desenhar_externo(ctx, self.config.modo_tema, &t) {
             self.responder_externo(resposta);
         }

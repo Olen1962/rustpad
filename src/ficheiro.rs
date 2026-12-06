@@ -198,11 +198,13 @@ impl EstadoFicheiro {
                 .id(egui::Id::new("dialogo_ficheiro_rustpad"))
                 .title_bar(false)
                 .collapsible(false)
-                .resizable(false)
-                .fixed_size(egui::vec2(420.0_f32, 0.0_f32))
+                .movable(true)
+                .resizable(true)
+                .default_size(egui::vec2(420.0_f32, 0.0_f32))
+                .min_width(360.0_f32)
                 .frame(estilo::frame_dialogo(&tema))
                 .show(ctx, |ui| {
-                    ui.set_width(420.0_f32);
+                    ui.set_min_width(420.0_f32);
                     if estilo::cabecalho_dialogo(
                         ui,
                         estilo::IconeCabecalho::Ficheiro,
@@ -219,7 +221,7 @@ impl EstadoFicheiro {
                             estilo::titulo_seccao(ui, t.dialogo_caminho, &tema);
                             let resp = ui.add(
                                 egui::TextEdit::singleline(&mut self.entrada_caminho)
-                                    .desired_width(366.0_f32)
+                                    .desired_width(ui.available_width())
                                     .hint_text("/home/utilizador/documento.txt"),
                             );
                             if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -264,11 +266,13 @@ impl EstadoFicheiro {
                 .id(egui::Id::new("dialogo_erro_rustpad"))
                 .title_bar(false)
                 .collapsible(false)
-                .resizable(false)
-                .fixed_size(egui::vec2(380.0_f32, 0.0_f32))
+                .movable(true)
+                .resizable(true)
+                .default_size(egui::vec2(380.0_f32, 0.0_f32))
+                .min_width(320.0_f32)
                 .frame(estilo::frame_dialogo(&tema))
                 .show(ctx, |ui| {
-                    ui.set_width(380.0_f32);
+                    ui.set_min_width(380.0_f32);
                     if estilo::cabecalho_dialogo(
                         ui,
                         estilo::IconeCabecalho::Erro,
