@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod avisos;
 mod barra;
 mod config;
 mod editar;

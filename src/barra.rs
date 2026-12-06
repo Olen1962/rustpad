@@ -20,6 +20,9 @@ pub struct ResultadoBarra {
     pub abrir_preferencias: bool,
     pub fechar_documento: bool,
     pub sair: bool,
+    /// Índice na lista de ficheiros recentes escolhido pelo utilizador.
+    pub recente: Option<usize>,
+    pub limpar_recentes: bool,
 }
 
 impl Default for ResultadoBarra {
@@ -32,6 +35,8 @@ impl Default for ResultadoBarra {
             abrir_preferencias: false,
             fechar_documento: false,
             sair: false,
+            recente: None,
+            limpar_recentes: false,
         }
     }
 }
@@ -509,6 +514,31 @@ pub fn desenhar(
                         res.ficheiro = AcaoFicheiro::PedirGuardarComo;
                         ui.close_menu();
                     }
+                    ui.menu_button(t.menu_recentes, |ui| {
+                        if config.ficheiros_recentes.is_empty() {
+                            ui.add_enabled(false, egui::Button::new(t.sem_recentes));
+                        } else {
+                            for (indice, caminho) in config.ficheiros_recentes.iter().enumerate() {
+                                let nome = Path::new(caminho)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_else(|| caminho.clone());
+                                if ui
+                                    .button(nome)
+                                    .on_hover_text(caminho.as_str())
+                                    .clicked()
+                                {
+                                    res.recente = Some(indice);
+                                    ui.close_menu();
+                                }
+                            }
+                            ui.separator();
+                            if ui.button(t.limpar_recentes).clicked() {
+                                res.limpar_recentes = true;
+                                ui.close_menu();
+                            }
+                        }
+                    });
                     if ui.button(t.fechar).clicked() {
                         res.fechar_documento = true;
                         ui.close_menu();

@@ -473,6 +473,7 @@ pub enum IconeCabecalho {
     Preferencias,
     Procura,
     Ficheiro,
+    Aviso,
     Erro,
 }
 
@@ -553,6 +554,25 @@ pub fn cabecalho_dialogo(
                         );
                         p.rect_stroke(pasta, 1.5_f32, s);
                         p.line_segment([area.left_top(), egui::pos2(c.x, area.top())], s);
+                    }
+                    IconeCabecalho::Aviso => {
+                        p.line_segment(
+                            [egui::pos2(c.x, c.y - 5.5_f32), egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32)],
+                            s,
+                        );
+                        p.line_segment(
+                            [egui::pos2(c.x, c.y - 5.5_f32), egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32)],
+                            s,
+                        );
+                        p.line_segment(
+                            [egui::pos2(c.x - 5.5_f32, c.y + 4.5_f32), egui::pos2(c.x + 5.5_f32, c.y + 4.5_f32)],
+                            s,
+                        );
+                        p.line_segment(
+                            [egui::pos2(c.x, c.y - 1.5_f32), egui::pos2(c.x, c.y + 1.0_f32)],
+                            s,
+                        );
+                        p.circle_filled(egui::pos2(c.x, c.y + 3.0_f32), 1.0_f32, cor_ic);
                     }
                     IconeCabecalho::Erro => {
                         p.circle_stroke(c, 6.0_f32, s);

@@ -350,6 +350,24 @@ impl JanelaPreferencias {
                                 ) {
                                     config_alterada = true;
                                 }
+                                if config.guardar_automatico {
+                                    ui.horizontal(|ui| {
+                                        ui.label(t.prefs_autosave_segundos);
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut config.autosave_segundos)
+                                                    .range(5..=600)
+                                                    .speed(1.0_f32)
+                                                    .suffix(" s"),
+                                            )
+                                            .changed()
+                                        {
+                                            config.autosave_segundos =
+                                                config.autosave_segundos.clamp(5, 600);
+                                            config_alterada = true;
+                                        }
+                                    });
+                                }
                             });
                         }
 

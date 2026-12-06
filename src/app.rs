@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 
 use eframe::egui;
+use std::time::{Duration, Instant};
 
+use crate::avisos::{Avisos, Pendente, RespostaAviso, RespostaExterno};
 use crate::barra::{self, IconCache};
 use crate::config::{Config, Textos};
 use crate::editar::{AcaoEditar, Historico};
@@ -18,7 +20,14 @@ pub struct Editor {
     historico: Historico,
     procura: Procura,
     preferencias: JanelaPreferencias,
+    avisos: Avisos,
     icones: IconCache,
+    sair: bool,
+    caminho_anterior: Option<std::path::PathBuf>,
+    recente_pendente: Option<std::path::PathBuf>,
+    pendente_apos_guardar: Option<Pendente>,
+    ultimo_autosave: Instant,
+    ultima_verificacao_externa: Instant,
 }
 
 impl Editor {
@@ -30,7 +39,24 @@ impl Editor {
             historico: Historico::default(),
             procura: Procura::default(),
             preferencias: JanelaPreferencias::default(),
+            avisos: Avisos::default(),
             icones: IconCache::default(),
+            sair: false,
+            caminho_anterior: None,
+            recente_pendente: None,
+            pendente_apos_guardar: None,
+            ultimo_autosave: Instant::now(),
+            ultima_verificacao_externa: Instant::now(),
+        }
+    }
+
+    /// Intercepta o pedido de fecho do gestor de janelas (botão ✕)
+    /// quando há alterações não guardadas.
+    fn processar_fecho_janela(&mut self, ctx: &egui::Context) {
+        let fecho_pedida = ctx.input(|i| i.viewport().close_requested());
+        if fecho_pedida && self.ficheiro.modificado && self.avisos.pendente.is_none() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.avisos.pendente = Some(Pendente::Sair);
         }
     }
 
@@ -50,11 +76,10 @@ impl Editor {
         });
 
         if novo {
-            self.ficheiro.executar(AcaoFicheiro::Novo, &mut self.texto);
-            self.historico.limpar(&self.texto);
+            self.pedir_novo();
         }
         if abrir {
-            self.ficheiro.executar(AcaoFicheiro::PedirAbrir, &mut self.texto);
+            self.pedir_abrir();
         }
         if guardar {
             self.ficheiro.executar(AcaoFicheiro::Guardar, &mut self.texto);
@@ -72,13 +97,146 @@ impl Editor {
             self.historico.executar(AcaoEditar::Refazer, &mut self.texto);
         }
         if sair {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.pedir_sair();
+        }
+    }
+
+    fn pedir_novo(&mut self) {
+        if self.ficheiro.modificado {
+            self.avisos.pendente = Some(Pendente::Novo);
+        } else {
+            self.executar_novo();
+        }
+    }
+
+    fn pedir_abrir(&mut self) {
+        if self.ficheiro.modificado {
+            self.avisos.pendente = Some(Pendente::Abrir);
+        } else {
+            self.ficheiro
+                .executar(AcaoFicheiro::PedirAbrir, &mut self.texto);
+        }
+    }
+
+    fn pedir_sair(&mut self) {
+        if self.ficheiro.modificado {
+            self.avisos.pendente = Some(Pendente::Sair);
+        } else {
+            self.sair = true;
+        }
+    }
+
+    fn executar_novo(&mut self) {
+        self.ficheiro.executar(AcaoFicheiro::Novo, &mut self.texto);
+        self.historico.limpar(&self.texto);
+    }
+
+    fn fechar_documento(&mut self) {
+        self.ficheiro.executar(AcaoFicheiro::Novo, &mut self.texto);
+        self.historico.limpar(&self.texto);
+    }
+
+    /// Executa a ação interrompida depois de resolver as alterações pendentes.
+    fn concluir_pendente(&mut self, pendente: Pendente) {
+        match pendente {
+            Pendente::Novo => self.executar_novo(),
+            Pendente::Abrir => {
+                if let Some(path) = self.recente_pendente.take() {
+                    self.ficheiro.abrir_caminho(&path, &mut self.texto);
+                    self.historico.limpar(&self.texto);
+                } else {
+                    self.ficheiro
+                        .executar(AcaoFicheiro::PedirAbrir, &mut self.texto);
+                }
+            }
+            Pendente::Fechar => self.fechar_documento(),
+            Pendente::Sair => self.sair = true,
+        }
+    }
+
+    fn responder_aviso(&mut self, resposta: RespostaAviso) {
+        let Some(pendente) = self.avisos.pendente else {
+            return;
+        };
+        match resposta {
+            RespostaAviso::Cancelar => {}
+            RespostaAviso::Descartar => {
+                self.ficheiro.modificado = false;
+                self.concluir_pendente(pendente);
+            }
+            RespostaAviso::Guardar => {
+                if self.ficheiro.caminho.is_some() {
+                    self.ficheiro.guardar_se_possivel(&self.texto);
+                    if !self.ficheiro.modificado {
+                        self.concluir_pendente(pendente);
+                    } else {
+                        self.avisos.pendente = Some(pendente);
+                    }
+                } else {
+                    self.pendente_apos_guardar = Some(pendente);
+                    self.ficheiro
+                        .executar(AcaoFicheiro::PedirGuardarComo, &mut self.texto);
+                }
+            }
+        }
+    }
+
+    fn responder_externo(&mut self, resposta: RespostaExterno) {
+        match resposta {
+            RespostaExterno::Recarregar => {
+                let caminho = self.ficheiro.caminho.clone();
+                if let Some(path) = caminho {
+                    self.ficheiro.abrir_caminho(&path, &mut self.texto);
+                    self.historico.limpar(&self.texto);
+                }
+            }
+            RespostaExterno::Ignorar => {
+                self.ficheiro.ignorar_externo();
+            }
+        }
+    }
+
+    /// Regista novos caminhos na lista de ficheiros recentes.
+    fn acompanhar_caminho(&mut self) {
+        if self.ficheiro.caminho != self.caminho_anterior {
+            if let Some(ref path) = self.ficheiro.caminho {
+                self.config.registar_ficheiro_recente(path);
+                let _ = self.config.guardar();
+            }
+            self.caminho_anterior = self.ficheiro.caminho.clone();
+        }
+    }
+
+    /// Guarda automaticamente quando o intervalo expira.
+    fn processar_autosave(&mut self) {
+        if !self.config.guardar_automatico
+            || !self.ficheiro.modificado
+            || self.ficheiro.caminho.is_none()
+        {
+            return;
+        }
+        let intervalo = Duration::from_secs(u64::from(self.config.autosave_segundos));
+        if self.ultimo_autosave.elapsed() >= intervalo {
+            self.ficheiro.guardar_se_possivel(&self.texto);
+            self.ultimo_autosave = Instant::now();
+        }
+    }
+
+    /// Deteta alterações externas ao ficheiro (verificação por segundo).
+    fn verificar_externo(&mut self) {
+        if self.ultima_verificacao_externa.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        self.ultima_verificacao_externa = Instant::now();
+        if self.ficheiro.verificar_externo() {
+            self.avisos.externo = true;
         }
     }
 }
 
 impl eframe::App for Editor {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.processar_fecho_janela(ctx);
         self.processar_atalhos(ctx);
 
         let tela = ctx.screen_rect();
@@ -94,11 +252,14 @@ impl eframe::App for Editor {
 
         let res = barra::desenhar(ctx, &mut self.icones, &titulo, &mut self.config);
         if res.sair {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.pedir_sair();
         }
         if res.fechar_documento {
-            self.ficheiro.executar(AcaoFicheiro::Novo, &mut self.texto);
-            self.historico.limpar(&self.texto);
+            if self.ficheiro.modificado {
+                self.avisos.pendente = Some(Pendente::Fechar);
+            } else {
+                self.fechar_documento();
+            }
         }
         if res.alternar_procura {
             self.procura.aberta = !self.procura.aberta;
@@ -106,10 +267,32 @@ impl eframe::App for Editor {
         if res.abrir_preferencias {
             self.preferencias.aberta = true;
         }
+        if let Some(indice) = res.recente {
+            let caminho = self
+                .config
+                .ficheiros_recentes
+                .get(indice)
+                .cloned()
+                .map(std::path::PathBuf::from);
+            if let Some(path) = caminho {
+                if self.ficheiro.modificado {
+                    self.avisos.pendente = Some(Pendente::Abrir);
+                    self.recente_pendente = Some(path);
+                } else {
+                    self.ficheiro.abrir_caminho(&path, &mut self.texto);
+                    self.historico.limpar(&self.texto);
+                }
+            }
+        }
+        if res.limpar_recentes {
+            self.config.limpar_ficheiros_recentes();
+            let _ = self.config.guardar();
+        }
 
-        self.ficheiro.executar(res.ficheiro, &mut self.texto);
-        if res.ficheiro == AcaoFicheiro::Novo {
-            self.historico.limpar(&self.texto);
+        match res.ficheiro {
+            AcaoFicheiro::Novo => self.pedir_novo(),
+            AcaoFicheiro::PedirAbrir => self.pedir_abrir(),
+            outro => self.ficheiro.executar(outro, &mut self.texto),
         }
 
         if self.historico.executar(res.editar, &mut self.texto) {
@@ -118,6 +301,23 @@ impl eframe::App for Editor {
 
         if ver::aplicar_acao(res.ver, &mut self.config) {
             estilo::aplicar_fontes(ctx, &self.config);
+        }
+
+        if let Some(resposta) = self.avisos.desenhar_pendente(ctx, self.config.modo_tema, &t) {
+            self.responder_aviso(resposta);
+        }
+
+        self.verificar_externo();
+        if let Some(resposta) = self.avisos.desenhar_externo(ctx, self.config.modo_tema, &t) {
+            self.responder_externo(resposta);
+        }
+
+        self.acompanhar_caminho();
+        self.processar_autosave();
+
+        if self.sair {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
         }
 
         let tema = estilo::resolver_tema(self.config.modo_tema);
@@ -137,9 +337,10 @@ impl eframe::App for Editor {
                         let linhas = self.texto.lines().count().max(1);
                         ui.label(
                             egui::RichText::new(format!(
-                                "{linhas} · {} car. · Tab {}",
+                                "{linhas} \u{b7} {} car. \u{b7} Tab {} \u{b7} {}",
                                 self.texto.chars().count(),
-                                self.config.largura_tab
+                                self.config.largura_tab,
+                                self.ficheiro.codificacao.nome()
                             ))
                             .small()
                             .color(cor32(tema.texto_secundario)),
@@ -148,7 +349,7 @@ impl eframe::App for Editor {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "{} · {:?}",
+                                        "{} \u{b7} {:?}",
                                         self.config.idioma.nome(),
                                         tema.modo
                                     ))
@@ -232,9 +433,7 @@ impl eframe::App for Editor {
                         if resp.changed() {
                             self.ficheiro.modificado = true;
                             self.historico.registar(&self.texto);
-                            if self.config.guardar_automatico {
-                                self.ficheiro.guardar_se_possivel(&self.texto);
-                            }
+                            self.ultimo_autosave = Instant::now();
                         }
                     });
                 });
@@ -252,6 +451,15 @@ impl eframe::App for Editor {
             .desenhar_dialogos(ctx, &mut self.texto, self.config.modo_tema, &t);
         if self.preferencias.desenhar(ctx, &mut self.config) {
             self.icones.invalidar();
+        }
+
+        if self.pendente_apos_guardar.is_some()
+            && self.ficheiro.caminho.is_some()
+            && !self.ficheiro.modificado
+        {
+            if let Some(pendente) = self.pendente_apos_guardar.take() {
+                self.concluir_pendente(pendente);
+            }
         }
     }
 }

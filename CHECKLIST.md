@@ -23,15 +23,17 @@ Marca os itens concluídos. O âmbito detalhado de cada fase está em [PROJECT.m
 
 ## Fase 1 — Edição e ficheiros robustos
 
-- [ ] `Historico` com cursor de edição (desfazer/refazer sem copiar o texto completo)
-- [ ] Agrupamento de operações no histórico (por palavra/linha/pausa de escrita)
-- [ ] Limite de memória do histórico
-- [ ] Aviso de alterações não guardadas ao sair
-- [ ] Aviso de alterações não guardadas ao abrir/novo
-- [ ] Menu "Ficheiros recentes" com persistência na `Config`
-- [ ] Guardar automático funcional (temporizador configurável)
-- [ ] Deteção de alterações externas ao ficheiro aberto (recarregar / manter)
-- [ ] Codificação: deteção e suporte a UTF-8 / Latin-1
+- [x] `Historico` por diferenças (desfazer/refazer sem copiar o texto completo)
+- [ ] Restaurar posição do cursor ao desfazer/refazer
+- [x] Agrupamento de operações no histórico (por pausa de escrita)
+- [x] Limite de memória do histórico (500 passos / 4 MB)
+- [x] Aviso de alterações não guardadas ao sair (atalho, menu e botão ✕ do gestor de janelas)
+- [x] Aviso de alterações não guardadas ao abrir/novo/fechar documento
+- [x] Menu "Ficheiros recentes" com persistência na `Config`
+- [x] Guardar automático funcional (temporizador configurável nas preferências)
+- [x] Deteção de alterações externas ao ficheiro aberto (recarregar / ignorar)
+- [x] Codificação: deteção e suporte a UTF-8 / Latin-1 (indicada na barra de estado)
+- [x] Testes unitários do histórico
 
 ## Fase 2 — Procura e substituição avançadas
 
