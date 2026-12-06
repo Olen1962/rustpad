@@ -115,7 +115,12 @@ impl Procura {
                             } else {
                                 cor32(tema.texto_secundario)
                             };
-                            ui.label(egui::RichText::new(etiqueta).small().strong().color(cor_cont));
+                            ui.label(
+                                egui::RichText::new(etiqueta)
+                                    .small()
+                                    .strong()
+                                    .color(cor_cont),
+                            );
                         });
                     });
 
@@ -150,12 +155,11 @@ impl Procura {
                             if ui
                                 .add_enabled(pode, egui::Button::new(t.substituir))
                                 .clicked()
+                                && let Some(novo) =
+                                    self.substituir_ocorrencia(texto, self.indice_atual)
                             {
-                                if let Some(novo) = self.substituir_ocorrencia(texto, self.indice_atual)
-                                {
-                                    *texto = novo;
-                                    alterou_texto = true;
-                                }
+                                *texto = novo;
+                                alterou_texto = true;
                             }
                         });
                     });

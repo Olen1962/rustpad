@@ -350,6 +350,24 @@ impl JanelaPreferencias {
                                 ) {
                                     config_alterada = true;
                                 }
+                                if config.guardar_automatico {
+                                    ui.horizontal(|ui| {
+                                        ui.label(t.prefs_autosave_segundos);
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut config.autosave_segundos)
+                                                    .range(5..=600)
+                                                    .speed(1.0_f32)
+                                                    .suffix(" s"),
+                                            )
+                                            .changed()
+                                        {
+                                            config.autosave_segundos =
+                                                config.autosave_segundos.clamp(5, 600);
+                                            config_alterada = true;
+                                        }
+                                    });
+                                }
                             });
                         }
 
@@ -373,7 +391,10 @@ impl JanelaPreferencias {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 6.0_f32;
                                     if ui
-                                        .add_sized([largura_btn, 26.0_f32], egui::Button::new("GartoonRedux"))
+                                        .add_sized(
+                                            [largura_btn, 26.0_f32],
+                                            egui::Button::new("GartoonRedux"),
+                                        )
                                         .clicked()
                                     {
                                         config.pasta_icones = String::from(
@@ -383,10 +404,14 @@ impl JanelaPreferencias {
                                         config_alterada = true;
                                     }
                                     if ui
-                                        .add_sized([largura_btn, 26.0_f32], egui::Button::new("Adwaita"))
+                                        .add_sized(
+                                            [largura_btn, 26.0_f32],
+                                            egui::Button::new("Adwaita"),
+                                        )
                                         .clicked()
                                     {
-                                        let local = std::path::Path::new("/usr/local/share/icons/Adwaita");
+                                        let local =
+                                            std::path::Path::new("/usr/local/share/icons/Adwaita");
                                         config.pasta_icones = if local.is_dir() {
                                             String::from("/usr/local/share/icons/Adwaita")
                                         } else {

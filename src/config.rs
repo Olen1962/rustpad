@@ -3,7 +3,7 @@
 use rustpad::ModoTema;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Idioma {
@@ -94,6 +94,17 @@ pub struct Textos {
     pub dialogo_guardar_titulo: &'static str,
     pub dialogo_erro_titulo: &'static str,
     pub dialogo_caminho: &'static str,
+    pub menu_recentes: &'static str,
+    pub sem_recentes: &'static str,
+    pub limpar_recentes: &'static str,
+    pub dialogo_aviso_titulo: &'static str,
+    pub aviso_nao_guardado: &'static str,
+    pub descartar: &'static str,
+    pub dialogo_externo_titulo: &'static str,
+    pub aviso_externo: &'static str,
+    pub recarregar: &'static str,
+    pub ignorar: &'static str,
+    pub prefs_autosave_segundos: &'static str,
     pub confirmar: &'static str,
     pub cancelar: &'static str,
 }
@@ -157,6 +168,17 @@ impl Textos {
                 dialogo_guardar_titulo: "Guardar ficheiro como",
                 dialogo_erro_titulo: "Erro de ficheiro",
                 dialogo_caminho: "Caminho do ficheiro",
+                menu_recentes: "Ficheiros recentes",
+                sem_recentes: "(vazio)",
+                limpar_recentes: "Limpar lista",
+                dialogo_aviso_titulo: "Alterações não guardadas",
+                aviso_nao_guardado: "O documento atual tem alterações não guardadas. Queres guardá-las antes de continuar?",
+                descartar: "Descartar",
+                dialogo_externo_titulo: "Ficheiro alterado",
+                aviso_externo: "O ficheiro foi alterado por outra aplicação.",
+                recarregar: "Recarregar",
+                ignorar: "Ignorar",
+                prefs_autosave_segundos: "Intervalo (segundos)",
                 confirmar: "Confirmar",
                 cancelar: "Cancelar",
             },
@@ -216,6 +238,17 @@ impl Textos {
                 dialogo_guardar_titulo: "Save file as",
                 dialogo_erro_titulo: "File error",
                 dialogo_caminho: "File path",
+                menu_recentes: "Recent files",
+                sem_recentes: "(empty)",
+                limpar_recentes: "Clear list",
+                dialogo_aviso_titulo: "Unsaved changes",
+                aviso_nao_guardado: "The current document has unsaved changes. Save them before continuing?",
+                descartar: "Discard",
+                dialogo_externo_titulo: "File changed",
+                aviso_externo: "The file was changed by another application.",
+                recarregar: "Reload",
+                ignorar: "Ignore",
+                prefs_autosave_segundos: "Interval (seconds)",
                 confirmar: "Confirm",
                 cancelar: "Cancel",
             },
@@ -275,6 +308,17 @@ impl Textos {
                 dialogo_guardar_titulo: "Guardar archivo como",
                 dialogo_erro_titulo: "Error de archivo",
                 dialogo_caminho: "Ruta del archivo",
+                menu_recentes: "Archivos recientes",
+                sem_recentes: "(vacío)",
+                limpar_recentes: "Vaciar lista",
+                dialogo_aviso_titulo: "Cambios sin guardar",
+                aviso_nao_guardado: "El documento actual tiene cambios sin guardar. ¿Quieres guardarlos antes de continuar?",
+                descartar: "Descartar",
+                dialogo_externo_titulo: "Archivo modificado",
+                aviso_externo: "El archivo fue modificado por otra aplicación.",
+                recarregar: "Recargar",
+                ignorar: "Ignorar",
+                prefs_autosave_segundos: "Intervalo (segundos)",
                 confirmar: "Confirmar",
                 cancelar: "Cancelar",
             },
@@ -299,6 +343,8 @@ pub struct Config {
     pub auto_indentar: bool,
     pub destacar_linha_atual: bool,
     pub guardar_automatico: bool,
+    pub autosave_segundos: u32,
+    pub ficheiros_recentes: Vec<String>,
 }
 
 impl Default for Config {
@@ -319,6 +365,8 @@ impl Default for Config {
             auto_indentar: true,
             destacar_linha_atual: true,
             guardar_automatico: false,
+            autosave_segundos: 30,
+            ficheiros_recentes: Vec::new(),
         }
     }
 }
@@ -363,17 +411,17 @@ impl Config {
                         }
                     }
                     "tamanho_fonte" => {
-                        if let Ok(n) = v.parse::<f32>() {
-                            if n.is_finite() {
-                                cfg.tamanho_fonte = n.clamp(9.0_f32, 32.0_f32);
-                            }
+                        if let Ok(n) = v.parse::<f32>()
+                            && n.is_finite()
+                        {
+                            cfg.tamanho_fonte = n.clamp(9.0_f32, 32.0_f32);
                         }
                     }
                     "tamanho_menu" => {
-                        if let Ok(n) = v.parse::<f32>() {
-                            if n.is_finite() {
-                                cfg.tamanho_menu = n.clamp(10.0_f32, 26.0_f32);
-                            }
+                        if let Ok(n) = v.parse::<f32>()
+                            && n.is_finite()
+                        {
+                            cfg.tamanho_menu = n.clamp(10.0_f32, 26.0_f32);
                         }
                     }
                     "pasta_icones" => {
@@ -394,6 +442,16 @@ impl Config {
                     "auto_indentar" => cfg.auto_indentar = v == "true",
                     "destacar_linha_atual" => cfg.destacar_linha_atual = v == "true",
                     "guardar_automatico" => cfg.guardar_automatico = v == "true",
+                    "autosave_segundos" => {
+                        if let Ok(n) = v.parse::<u32>() {
+                            cfg.autosave_segundos = n.clamp(5, 600);
+                        }
+                    }
+                    "ficheiro_recente"
+                        if !v.is_empty() && !cfg.ficheiros_recentes.contains(&v.to_owned()) =>
+                    {
+                        cfg.ficheiros_recentes.push(v.to_owned());
+                    }
                     _ => {}
                 }
             }
@@ -423,8 +481,9 @@ impl Config {
             16.0_f32
         };
         let largura_tab = self.largura_tab.clamp(2, 8);
-        let texto = format!(
-            "modo_tema={modo_str}\nidioma={}\nfonte_familia={}\ntamanho_fonte={:.1}\ntamanho_menu={:.1}\npasta_icones={}\ndecoracoes_sistema={}\nquebra_linha={}\nnumeros_linha={}\nbarra_estado={}\nlargura_tab={}\nusar_espacos_tab={}\nauto_indentar={}\ndestacar_linha_atual={}\nguardar_automatico={}\n",
+        let autosave = self.autosave_segundos.clamp(5, 600);
+        let mut texto = format!(
+            "modo_tema={modo_str}\nidioma={}\nfonte_familia={}\ntamanho_fonte={:.1}\ntamanho_menu={:.1}\npasta_icones={}\ndecoracoes_sistema={}\nquebra_linha={}\nnumeros_linha={}\nbarra_estado={}\nlargura_tab={}\nusar_espacos_tab={}\nauto_indentar={}\ndestacar_linha_atual={}\nguardar_automatico={}\nautosave_segundos={}\n",
             self.idioma.codigo(),
             self.fonte_familia,
             tam_fonte,
@@ -438,8 +497,25 @@ impl Config {
             self.usar_espacos_tab,
             self.auto_indentar,
             self.destacar_linha_atual,
-            self.guardar_automatico
+            self.guardar_automatico,
+            autosave
         );
+        for recente in &self.ficheiros_recentes {
+            texto.push_str(&format!("ficheiro_recente={recente}\n"));
+        }
         fs::write(caminho, texto).map_err(|e| e.to_string())
+    }
+
+    /// Registra um caminho no topo da lista de ficheiros recentes (máx. 8).
+    pub fn registar_ficheiro_recente(&mut self, caminho: &Path) {
+        let texto = caminho.display().to_string();
+        self.ficheiros_recentes.retain(|r| r != &texto);
+        self.ficheiros_recentes.insert(0, texto);
+        self.ficheiros_recentes.truncate(8);
+    }
+
+    /// Esvazia a lista de ficheiros recentes.
+    pub fn limpar_ficheiros_recentes(&mut self) {
+        self.ficheiros_recentes.clear();
     }
 }

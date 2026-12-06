@@ -20,6 +20,9 @@ pub struct ResultadoBarra {
     pub abrir_preferencias: bool,
     pub fechar_documento: bool,
     pub sair: bool,
+    /// Índice na lista de ficheiros recentes escolhido pelo utilizador.
+    pub recente: Option<usize>,
+    pub limpar_recentes: bool,
 }
 
 impl Default for ResultadoBarra {
@@ -32,6 +35,8 @@ impl Default for ResultadoBarra {
             abrir_preferencias: false,
             fechar_documento: false,
             sair: false,
+            recente: None,
+            limpar_recentes: false,
         }
     }
 }
@@ -184,7 +189,14 @@ fn procurar_icone_sistema(base: &Path, nomes: &[&str]) -> Option<PathBuf> {
             }
         }
         if let Some(raiz_tema) = pai_tamanho.parent() {
-            for rel in ["scalable/actions", "32x32/actions", "22x22/actions", "16x16/actions", "24x24/categories", "scalable/categories"] {
+            for rel in [
+                "scalable/actions",
+                "32x32/actions",
+                "22x22/actions",
+                "16x16/actions",
+                "24x24/categories",
+                "scalable/categories",
+            ] {
                 let d = raiz_tema.join(rel);
                 if d.is_dir() {
                     candidatos_dir.push(d);
@@ -225,19 +237,18 @@ fn procurar_recursivo(dir: &Path, nome: &str, prof: u8) -> Option<PathBuf> {
     let nome_sym = format!("{nome}-symbolic");
     for entrada in entradas.flatten() {
         let path = entrada.path();
-        if path.is_file() {
-            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                if stem == nome || stem == nome_sym {
-                    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-                    if ext.eq_ignore_ascii_case("png") || ext.eq_ignore_ascii_case("svg") {
-                        return Some(path);
-                    }
-                }
+        if path.is_file()
+            && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+            && (stem == nome || stem == nome_sym)
+        {
+            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if ext.eq_ignore_ascii_case("png") || ext.eq_ignore_ascii_case("svg") {
+                return Some(path);
             }
-        } else if path.is_dir() {
-            if let Some(achado) = procurar_recursivo(&path, nome, prof + 1) {
-                return Some(achado);
-            }
+        } else if path.is_dir()
+            && let Some(achado) = procurar_recursivo(&path, nome, prof + 1)
+        {
+            return Some(achado);
         }
     }
     None
@@ -255,8 +266,20 @@ fn desenhar_icone_vetorial(
     match tipo {
         IconeVetorial::Novo => {
             painter.rect_stroke(r, 1.5_f32, s);
-            painter.line_segment([egui::pos2(c.x, r.top() + 3.0_f32), egui::pos2(c.x, r.bottom() - 3.0_f32)], s);
-            painter.line_segment([egui::pos2(r.left() + 3.0_f32, c.y), egui::pos2(r.right() - 3.0_f32, c.y)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(c.x, r.top() + 3.0_f32),
+                    egui::pos2(c.x, r.bottom() - 3.0_f32),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(r.left() + 3.0_f32, c.y),
+                    egui::pos2(r.right() - 3.0_f32, c.y),
+                ],
+                s,
+            );
         }
         IconeVetorial::Abrir => {
             let pasta = egui::Rect::from_min_max(egui::pos2(r.left(), r.top() + 3.0_f32), r.max);
@@ -265,7 +288,10 @@ fn desenhar_icone_vetorial(
         }
         IconeVetorial::Guardar => {
             painter.rect_stroke(r, 1.5_f32, s);
-            let topo = egui::Rect::from_min_max(egui::pos2(r.left() + 2.5_f32, r.top()), egui::pos2(r.right() - 2.5_f32, c.y));
+            let topo = egui::Rect::from_min_max(
+                egui::pos2(r.left() + 2.5_f32, r.top()),
+                egui::pos2(r.right() - 2.5_f32, c.y),
+            );
             painter.rect_stroke(topo, 0.5_f32, s);
         }
         IconeVetorial::GuardarComo => {
@@ -274,42 +300,123 @@ fn desenhar_icone_vetorial(
         }
         IconeVetorial::Desfazer => {
             painter.line_segment([egui::pos2(r.left(), c.y), egui::pos2(r.right(), c.y)], s);
-            painter.line_segment([egui::pos2(r.left(), c.y), egui::pos2(r.left() + 4.5_f32, c.y - 4.0_f32)], s);
-            painter.line_segment([egui::pos2(r.left(), c.y), egui::pos2(r.left() + 4.5_f32, c.y + 4.0_f32)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), c.y),
+                    egui::pos2(r.left() + 4.5_f32, c.y - 4.0_f32),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), c.y),
+                    egui::pos2(r.left() + 4.5_f32, c.y + 4.0_f32),
+                ],
+                s,
+            );
         }
         IconeVetorial::Refazer => {
             painter.line_segment([egui::pos2(r.left(), c.y), egui::pos2(r.right(), c.y)], s);
-            painter.line_segment([egui::pos2(r.right(), c.y), egui::pos2(r.right() - 4.5_f32, c.y - 4.0_f32)], s);
-            painter.line_segment([egui::pos2(r.right(), c.y), egui::pos2(r.right() - 4.5_f32, c.y + 4.0_f32)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(r.right(), c.y),
+                    egui::pos2(r.right() - 4.5_f32, c.y - 4.0_f32),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(r.right(), c.y),
+                    egui::pos2(r.right() - 4.5_f32, c.y + 4.0_f32),
+                ],
+                s,
+            );
         }
         IconeVetorial::Procurar => {
             let centro_lupa = egui::pos2(c.x - 1.5_f32, c.y - 1.5_f32);
             painter.circle_stroke(centro_lupa, r.width() * 0.32_f32, s);
-            painter.line_segment([egui::pos2(c.x + 1.5_f32, c.y + 1.5_f32), r.right_bottom()], s);
+            painter.line_segment(
+                [egui::pos2(c.x + 1.5_f32, c.y + 1.5_f32), r.right_bottom()],
+                s,
+            );
         }
         IconeVetorial::NumerosLinha => {
             for dy in [-4.0_f32, 0.0_f32, 4.0_f32] {
-                painter.line_segment([egui::pos2(r.left(), c.y + dy), egui::pos2(r.left() + 3.0_f32, c.y + dy)], s);
-                painter.line_segment([egui::pos2(r.left() + 5.5_f32, c.y + dy), egui::pos2(r.right(), c.y + dy)], s);
+                painter.line_segment(
+                    [
+                        egui::pos2(r.left(), c.y + dy),
+                        egui::pos2(r.left() + 3.0_f32, c.y + dy),
+                    ],
+                    s,
+                );
+                painter.line_segment(
+                    [
+                        egui::pos2(r.left() + 5.5_f32, c.y + dy),
+                        egui::pos2(r.right(), c.y + dy),
+                    ],
+                    s,
+                );
             }
         }
         IconeVetorial::QuebraLinha => {
-            painter.line_segment([egui::pos2(r.left(), r.top() + 2.0_f32), egui::pos2(r.right(), r.top() + 2.0_f32)], s);
-            painter.line_segment([egui::pos2(r.left(), c.y + 2.0_f32), egui::pos2(r.right() - 2.0_f32, c.y + 2.0_f32)], s);
-            painter.line_segment([egui::pos2(r.left(), c.y + 2.0_f32), egui::pos2(r.left() + 3.5_f32, r.bottom())], s);
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), r.top() + 2.0_f32),
+                    egui::pos2(r.right(), r.top() + 2.0_f32),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), c.y + 2.0_f32),
+                    egui::pos2(r.right() - 2.0_f32, c.y + 2.0_f32),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), c.y + 2.0_f32),
+                    egui::pos2(r.left() + 3.5_f32, r.bottom()),
+                ],
+                s,
+            );
         }
         IconeVetorial::BarraEstado => {
             painter.rect_stroke(r, 1.5_f32, s);
-            painter.line_segment([egui::pos2(r.left(), r.bottom() - 4.0_f32), egui::pos2(r.right(), r.bottom() - 4.0_f32)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(r.left(), r.bottom() - 4.0_f32),
+                    egui::pos2(r.right(), r.bottom() - 4.0_f32),
+                ],
+                s,
+            );
         }
         IconeVetorial::ZoomMais => {
             painter.circle_stroke(c, r.width() * 0.42_f32, s);
-            painter.line_segment([egui::pos2(c.x - 3.0_f32, c.y), egui::pos2(c.x + 3.0_f32, c.y)], s);
-            painter.line_segment([egui::pos2(c.x, c.y - 3.0_f32), egui::pos2(c.x, c.y + 3.0_f32)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(c.x - 3.0_f32, c.y),
+                    egui::pos2(c.x + 3.0_f32, c.y),
+                ],
+                s,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(c.x, c.y - 3.0_f32),
+                    egui::pos2(c.x, c.y + 3.0_f32),
+                ],
+                s,
+            );
         }
         IconeVetorial::ZoomMenos => {
             painter.circle_stroke(c, r.width() * 0.42_f32, s);
-            painter.line_segment([egui::pos2(c.x - 3.0_f32, c.y), egui::pos2(c.x + 3.0_f32, c.y)], s);
+            painter.line_segment(
+                [
+                    egui::pos2(c.x - 3.0_f32, c.y),
+                    egui::pos2(c.x + 3.0_f32, c.y),
+                ],
+                s,
+            );
         }
         IconeVetorial::Preferencias => {
             painter.circle_stroke(c, r.width() * 0.40_f32, s);
@@ -348,10 +455,8 @@ fn botao_icone(
             .rect(rect, visuais.rounding, visuais.bg_fill, visuais.bg_stroke);
 
         let area_icone = rect.shrink(3.0_f32);
-        let uv = egui::Rect::from_min_max(
-            egui::pos2(0.0_f32, 0.0_f32),
-            egui::pos2(1.0_f32, 1.0_f32),
-        );
+        let uv =
+            egui::Rect::from_min_max(egui::pos2(0.0_f32, 0.0_f32), egui::pos2(1.0_f32, 1.0_f32));
 
         match cache.obter(ui.ctx(), pasta_icones, nomes) {
             IconeCarregado::Textura(tex) => {
@@ -444,11 +549,7 @@ pub fn desenhar(
                     }
 
                     let cor_titulo = cor32(texto_sobre(tema.barra_titulo));
-                    ui.label(
-                        egui::RichText::new(titulo)
-                            .strong()
-                            .color(cor_titulo),
-                    );
+                    ui.label(egui::RichText::new(titulo).strong().color(cor_titulo));
 
                     if ui.available_width() > 60.0_f32 {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -460,14 +561,20 @@ pub fn desenhar(
                                 res.sair = true;
                             }
                             if ui
-                                .add(egui::Button::new(egui::RichText::new("□").color(cor_titulo)).frame(false))
+                                .add(
+                                    egui::Button::new(egui::RichText::new("□").color(cor_titulo))
+                                        .frame(false),
+                                )
                                 .clicked()
                             {
                                 let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
                             }
                             if ui
-                                .add(egui::Button::new(egui::RichText::new("—").color(cor_titulo)).frame(false))
+                                .add(
+                                    egui::Button::new(egui::RichText::new("—").color(cor_titulo))
+                                        .frame(false),
+                                )
                                 .clicked()
                             {
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
@@ -509,6 +616,27 @@ pub fn desenhar(
                         res.ficheiro = AcaoFicheiro::PedirGuardarComo;
                         ui.close_menu();
                     }
+                    ui.menu_button(t.menu_recentes, |ui| {
+                        if config.ficheiros_recentes.is_empty() {
+                            ui.add_enabled(false, egui::Button::new(t.sem_recentes));
+                        } else {
+                            for (indice, caminho) in config.ficheiros_recentes.iter().enumerate() {
+                                let nome = Path::new(caminho)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_else(|| caminho.clone());
+                                if ui.button(nome).on_hover_text(caminho.as_str()).clicked() {
+                                    res.recente = Some(indice);
+                                    ui.close_menu();
+                                }
+                            }
+                            ui.separator();
+                            if ui.button(t.limpar_recentes).clicked() {
+                                res.limpar_recentes = true;
+                                ui.close_menu();
+                            }
+                        }
+                    });
                     if ui.button(t.fechar).clicked() {
                         res.fechar_documento = true;
                         ui.close_menu();
@@ -530,7 +658,10 @@ pub fn desenhar(
                         ui.close_menu();
                     }
                     ui.separator();
-                    if ui.button(format!("{} (Ctrl+F)", t.procurar_substituir)).clicked() {
+                    if ui
+                        .button(format!("{} (Ctrl+F)", t.procurar_substituir))
+                        .clicked()
+                    {
                         res.alternar_procura = true;
                         ui.close_menu();
                     }
@@ -542,13 +673,22 @@ pub fn desenhar(
                 });
 
                 ui.menu_button(t.menu_ver, |ui| {
-                    if ui.checkbox(&mut config.numeros_linha, t.numeros_linha).changed() {
+                    if ui
+                        .checkbox(&mut config.numeros_linha, t.numeros_linha)
+                        .changed()
+                    {
                         res.ver = AcaoVer::GuardarConfig;
                     }
-                    if ui.checkbox(&mut config.quebra_linha, t.quebra_linha).changed() {
+                    if ui
+                        .checkbox(&mut config.quebra_linha, t.quebra_linha)
+                        .changed()
+                    {
                         res.ver = AcaoVer::GuardarConfig;
                     }
-                    if ui.checkbox(&mut config.barra_estado, t.barra_estado).changed() {
+                    if ui
+                        .checkbox(&mut config.barra_estado, t.barra_estado)
+                        .changed()
+                    {
                         res.ver = AcaoVer::GuardarConfig;
                     }
                     ui.separator();
@@ -637,7 +777,12 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["document-save-as", "gtk-save-as", "filesaveas", "stock_save-as"],
+                    &[
+                        "document-save-as",
+                        "gtk-save-as",
+                        "filesaveas",
+                        "stock_save-as",
+                    ],
                     IconeVetorial::GuardarComo,
                     t.guardar_como,
                     false,
@@ -679,7 +824,14 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["edit-find-replace", "edit-find", "gtk-find-and-replace", "gtk-find", "stock_search-and-replace", "stock_search"],
+                    &[
+                        "edit-find-replace",
+                        "edit-find",
+                        "gtk-find-and-replace",
+                        "gtk-find",
+                        "stock_search-and-replace",
+                        "stock_search",
+                    ],
                     IconeVetorial::Procurar,
                     t.procurar_substituir,
                     false,
@@ -695,7 +847,13 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["format-list-ordered", "view-list-details", "view-list-text", "gtk-index", "format-indent-more"],
+                    &[
+                        "format-list-ordered",
+                        "view-list-details",
+                        "view-list-text",
+                        "gtk-index",
+                        "format-indent-more",
+                    ],
                     IconeVetorial::NumerosLinha,
                     t.numeros_linha,
                     config.numeros_linha,
@@ -709,7 +867,12 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["format-justify-fill", "format-text-direction-ltr", "gtk-justify-fill", "view-wrap"],
+                    &[
+                        "format-justify-fill",
+                        "format-text-direction-ltr",
+                        "gtk-justify-fill",
+                        "view-wrap",
+                    ],
                     IconeVetorial::QuebraLinha,
                     t.quebra_linha,
                     config.quebra_linha,
@@ -723,7 +886,12 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["preferences-desktop-display", "view-fullscreen", "gtk-fullscreen", "window-new"],
+                    &[
+                        "preferences-desktop-display",
+                        "view-fullscreen",
+                        "gtk-fullscreen",
+                        "window-new",
+                    ],
                     IconeVetorial::BarraEstado,
                     t.barra_estado,
                     config.barra_estado,
@@ -766,7 +934,12 @@ fn desenhar_toolbar(
                     ui,
                     cache,
                     &pasta,
-                    &["preferences-system", "gtk-preferences", "preferences-desktop", "gtk-properties"],
+                    &[
+                        "preferences-system",
+                        "gtk-preferences",
+                        "preferences-desktop",
+                        "gtk-properties",
+                    ],
                     IconeVetorial::Preferencias,
                     t.preferencias,
                     false,
