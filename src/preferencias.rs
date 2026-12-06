@@ -72,9 +72,9 @@ impl JanelaPreferencias {
 
                 // Barra de abas distribuída por toda a largura
                 let barra_abas = egui::Frame {
-                    inner_margin: egui::Margin::symmetric(14.0_f32, 9.0_f32),
+                    inner_margin: egui::Margin::symmetric(14, 9),
                     outer_margin: egui::Margin::ZERO,
-                    rounding: egui::Rounding::ZERO,
+                    corner_radius: egui::CornerRadius::ZERO,
                     shadow: egui::epaint::Shadow::NONE,
                     fill: cor32(tema.fundo_janela),
                     stroke: egui::Stroke::NONE,

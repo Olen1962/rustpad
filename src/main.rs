@@ -9,6 +9,7 @@ mod editar;
 mod estilo;
 mod ficheiro;
 mod fontes;
+mod libs;
 mod preferencias;
 mod procura;
 mod ver;
@@ -35,7 +36,6 @@ fn main() -> eframe::Result<()> {
         opcoes,
         Box::new(move |criacao| {
             egui_extras::install_image_loaders(&criacao.egui_ctx);
-            estilo::aplicar_fontes(&criacao.egui_ctx, &config);
             estilo::aplicar_tema(&criacao.egui_ctx, &config);
             Ok(Box::new(app::Editor::novo(config)))
         }),

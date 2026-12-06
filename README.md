@@ -2,7 +2,7 @@
 
 Editor de texto de ficheiro único em **Rust**, com aparência **GTK4-like**, construído sobre [`eframe`/`egui`](https://github.com/emilk/egui).
 
-O aspeto visual (cores, temas, estados de botões, contraste de texto) é centralizado em `src/lib.rs`, uma biblioteca própria de estilos inspirada na paleta do GNOME/GTK4 — o mesmo conjunto de cores serve para `egui`, para GTK4/Cairo e para shaders, sem dependências externas.
+O aspeto visual é centralizado em `src/libs.rs`, uma biblioteca própria GTK4 / Libadwaita para `egui`/`eframe` (paleta oficial Adwaita, sombras, cantos, métricas HIG GNOME, fontes Cantarell) — sem dependências externas. A ponte para a aplicação faz-se em `src/estilo.rs` (`aplicar_tema`).
 
 ## Estado do projeto
 

@@ -2,12 +2,10 @@
 
 use eframe::egui;
 use rustpad::{CorExt, ModoTema, Rgb, Tema, texto_sobre};
-use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 
 use crate::config::Config;
 
@@ -80,18 +78,6 @@ fn ler_gtk_settings(chave: &str) -> Option<String> {
     None
 }
 
-pub fn detetar_nome_tema_sistema() -> Option<String> {
-    if let Ok(env_tema) = env::var("GTK_THEME") {
-        let limpo = env_tema.split(':').next().unwrap_or("").trim();
-        if !limpo.is_empty() {
-            return Some(limpo.to_owned());
-        }
-    }
-    ler_xfconf("xsettings", "/Net/ThemeName")
-        .or_else(|| ler_xsettings_xml("ThemeName"))
-        .or_else(|| ler_gtk_settings("gtk-theme-name"))
-}
-
 pub fn detetar_pasta_icones_xfce() -> Option<String> {
     let nome_tema = ler_xfconf("xsettings", "/Net/IconThemeName")
         .or_else(|| ler_xsettings_xml("IconThemeName"))
@@ -144,241 +130,56 @@ pub fn detetar_tamanho_menu_xfce() -> Option<f32> {
     }
 }
 
-fn detetar_prefere_escuro(nome_tema: Option<&str>) -> bool {
-    if let Ok(env_tema) = env::var("GTK_THEME")
-        && env_tema.to_ascii_lowercase().contains("dark")
-    {
-        return true;
-    }
-    if let Some(nome) = nome_tema {
-        let lower = nome.to_ascii_lowercase();
-        if lower.contains("dark") || lower.contains("noir") || lower.contains("escuro") {
-            return true;
-        }
-    }
-    if let Some(pref) = ler_gtk_settings("gtk-application-prefer-dark-theme") {
-        return pref == "1" || pref.eq_ignore_ascii_case("true");
-    }
-    false
+fn rgb32(cor: egui::Color32) -> Rgb {
+    (cor.r(), cor.g(), cor.b())
 }
 
-fn parse_hex_rgb(s: &str) -> Option<Rgb> {
-    let h = s.trim().trim_end_matches([';', ',', '"']).trim();
-    let hex = h.strip_prefix('#')?;
-    if hex.len() == 6 {
-        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-        Some((r, g, b))
-    } else if hex.len() == 12 {
-        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&hex[4..6], 16).ok()?;
-        let b = u8::from_str_radix(&hex[8..10], 16).ok()?;
-        Some((r, g, b))
-    } else {
-        None
+fn achatada(cor: egui::Color32, fundo: Rgb) -> Rgb {
+    let (fr, fg, fb) = fundo.para_rgb_u8();
+    let alfa = f32::from(cor.a()) / 255.0_f32;
+    let r = (f32::from(cor.r()) * alfa + fr as f32 * (1.0_f32 - alfa)) as u8;
+    let g = (f32::from(cor.g()) * alfa + fg as f32 * (1.0_f32 - alfa)) as u8;
+    let b = (f32::from(cor.b()) * alfa + fb as f32 * (1.0_f32 - alfa)) as u8;
+    (r, g, b)
+}
+
+pub fn gtk4_config(modo: ModoTema) -> crate::libs::Gtk4Config {
+    match modo {
+        ModoTema::Claro => crate::libs::Gtk4Config::adwaita_light(),
+        ModoTema::Escuro => crate::libs::Gtk4Config::adwaita_dark(),
+        ModoTema::Sistema => crate::libs::Gtk4Config::adwaita_light().with_system_dark_preference(),
     }
 }
 
-fn ler_xfwm4_xml_tema() -> Option<String> {
-    let caminho = dir_config()?.join("xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml");
-    let conteudo = fs::read_to_string(caminho).ok()?;
-    let marcador = "name=\"theme\"";
-    let pos = conteudo.find(marcador)?;
-    let trecho = &conteudo[pos..];
-    let fim = trecho.find("/>")?;
-    let linha = &trecho[..fim];
-    let chave_val = "value=\"";
-    let v_ini = linha.find(chave_val)? + chave_val.len();
-    let resto = &linha[v_ini..];
-    let v_fim = resto.find('"')?;
-    let valor = resto[..v_fim].trim();
-    if valor.is_empty() {
-        None
-    } else {
-        Some(valor.to_owned())
-    }
-}
-
-fn extrair_cor_xpm(caminho: &Path) -> Option<Rgb> {
-    let conteudo = fs::read_to_string(caminho).ok()?;
-    let mut candidatas = Vec::new();
-    for linha in conteudo.lines().take(64) {
-        if let Some(pos) = linha.find('#') {
-            let token = linha[pos..]
-                .split(|c: char| c.is_whitespace() || c == '"' || c == ',')
-                .next()
-                .unwrap_or("");
-            if let Some(rgb) = parse_hex_rgb(token) {
-                candidatas.push(rgb);
-            }
-        }
-    }
-    if candidatas.is_empty() {
-        return None;
-    }
-    candidatas
-        .iter()
-        .copied()
-        .find(|&(r, g, b)| (r, g, b) != (0, 0, 0) && (r, g, b) != (255, 255, 255))
-        .or_else(|| candidatas.first().copied())
-}
-
-fn detetar_barra_titulo_xfce() -> Option<Rgb> {
-    let wm_tema = ler_xfwm4_xml_tema().or_else(|| ler_xfconf("xfwm4", "/general/theme"))?;
-    let mut raizes = vec![
-        PathBuf::from("/usr/local/share/themes"),
-        PathBuf::from("/usr/share/themes"),
-    ];
-    if let Some(home) = env::var_os("HOME") {
-        let h = PathBuf::from(home);
-        raizes.push(h.join(".themes"));
-        raizes.push(h.join(".local/share/themes"));
-    }
-
-    for raiz in raizes {
-        let dir_wm = raiz.join(&wm_tema).join("xfwm4");
-        if !dir_wm.is_dir() {
-            continue;
-        }
-        for arq in [
-            "title-1-active.xpm",
-            "title-2-active.xpm",
-            "top-left-active.xpm",
-        ] {
-            if let Some(rgb) = extrair_cor_xpm(&dir_wm.join(arq)) {
-                return Some(rgb);
-            }
-        }
-        if let Ok(themerc) = fs::read_to_string(dir_wm.join("themerc")) {
-            let mut texto_claro = false;
-            for linha in themerc.lines() {
-                if let Some((k, v)) = linha.trim().split_once('=') {
-                    let chave = k.trim();
-                    if (chave == "active_color_1" || chave == "active_color_2")
-                        && let Some(rgb) = parse_hex_rgb(v)
-                    {
-                        return Some(rgb);
-                    }
-                    if chave == "active_text_color"
-                        && let Some(rgb) = parse_hex_rgb(v)
-                    {
-                        let brilho = 0.299_f32 * rgb.0 as f32
-                            + 0.587_f32 * rgb.1 as f32
-                            + 0.114_f32 * rgb.2 as f32;
-                        if brilho > 160.0_f32 {
-                            texto_claro = true;
-                        }
-                    }
-                }
-            }
-            if texto_claro {
-                return Some((44, 44, 44));
-            }
-        }
-    }
-
-    let lower = wm_tema.to_ascii_lowercase();
-    if lower.contains("dark") || lower.contains("noir") || lower.starts_with("default") {
-        return Some((44, 44, 44));
-    }
-    None
-}
-
-fn ler_cores_gtk_css(nome_tema: &str) -> HashMap<String, Rgb> {
-    let mut mapa = HashMap::new();
-    let mut raizes = vec![
-        PathBuf::from("/usr/share/themes"),
-        PathBuf::from("/usr/local/share/themes"),
-    ];
-    if let Some(home) = env::var_os("HOME") {
-        let h = PathBuf::from(home);
-        raizes.push(h.join(".themes"));
-        raizes.push(h.join(".local/share/themes"));
-    }
-
-    for raiz in raizes {
-        for sub in ["gtk-3.0/gtk.css", "gtk-4.0/gtk.css"] {
-            let ficheiro = raiz.join(nome_tema).join(sub);
-            if let Ok(conteudo) = fs::read_to_string(ficheiro) {
-                for linha in conteudo.lines() {
-                    let l = linha.trim();
-                    if let Some(resto) = l.strip_prefix("@define-color ")
-                        && let Some((nome, valor)) = resto.split_once(char::is_whitespace)
-                        && let Some(rgb) = parse_hex_rgb(valor)
-                    {
-                        mapa.insert(nome.trim().to_owned(), rgb);
-                    }
-                }
-                if !mapa.is_empty() {
-                    return mapa;
-                }
-            }
-        }
-    }
-    mapa
-}
-
-fn resolver_tema_sistema_once() -> Tema {
-    let nome_tema = detetar_nome_tema_sistema();
-    let escuro = detetar_prefere_escuro(nome_tema.as_deref());
-    let mut tema = if escuro { Tema::ESCURO } else { Tema::SISTEMA };
-    tema.modo = ModoTema::Sistema;
-
-    if let Some(ref nome) = nome_tema {
-        let cores = ler_cores_gtk_css(nome);
-        if let Some(&c) = cores
-            .get("theme_bg_color")
-            .or_else(|| cores.get("window_bg_color"))
-        {
-            tema.fundo_janela = c;
-        }
-        if let Some(&c) = cores
-            .get("theme_base_color")
-            .or_else(|| cores.get("view_bg_color"))
-        {
-            tema.fundo_texto = c;
-            tema.fundo_cartao = c.misturar(tema.fundo_janela, 0.4_f32);
-        }
-        if let Some(&c) = cores.get("headerbar_bg_color") {
-            tema.barra_titulo = c;
-        }
-        if let Some(&c) = cores
-            .get("theme_fg_color")
-            .or_else(|| cores.get("window_fg_color"))
-        {
-            tema.texto_principal = c;
-        }
-        if let Some(&c) = cores
-            .get("theme_selected_bg_color")
-            .or_else(|| cores.get("accent_bg_color"))
-        {
-            tema.destaque = c;
-            tema.destaque_hover = c.misturar((255, 255, 255), 0.12_f32);
-            tema.destaque_clique = c.misturar((0, 0, 0), 0.15_f32);
-        }
-        if let Some(&c) = cores.get("borders") {
-            tema.borda = c;
-            tema.separador = c.misturar(tema.fundo_janela, 0.35_f32);
-        }
-        if let Some(&c) = cores.get("popover_bg_color") {
-            tema.popover = c;
-        }
-    }
-
-    if let Some(barra_xfce) = detetar_barra_titulo_xfce() {
-        tema.barra_titulo = barra_xfce;
-    }
+fn tema_de_paleta(modo: ModoTema, p: &crate::libs::Gtk4Palette) -> Tema {
+    let mut tema = match p.scheme {
+        crate::libs::ColorScheme::Light => Tema::CLARO,
+        crate::libs::ColorScheme::Dark => Tema::ESCURO,
+    };
+    tema.modo = modo;
+    let fundo = rgb32(p.window_bg);
+    tema.fundo_janela = fundo;
+    tema.fundo_cartao = rgb32(p.card_bg);
+    tema.fundo_texto = rgb32(p.view_bg);
+    tema.barra_titulo = rgb32(p.headerbar_bg);
+    tema.popover = rgb32(p.popover_bg);
+    tema.borda = achatada(p.border_color, fundo);
+    tema.separador = achatada(p.divider_color, fundo);
+    tema.texto_principal = rgb32(p.window_fg);
+    tema.texto_secundario = rgb32(p.muted_fg);
+    tema.texto_desativado = rgb32(p.muted_fg).misturar(fundo, 0.5_f32);
+    tema.destaque = rgb32(p.accent_bg);
+    tema.destaque_hover = rgb32(p.accent_bg).misturar(rgb32(p.window_fg), 0.15_f32);
+    tema.destaque_clique = rgb32(p.accent_bg).misturar((0, 0, 0), 0.18_f32);
+    tema.sucesso = rgb32(p.success_bg);
+    tema.aviso = rgb32(p.warning_bg);
+    tema.perigo = rgb32(p.destructive_bg);
     tema
 }
 
 pub fn resolver_tema(modo: ModoTema) -> Tema {
-    static CACHE_SISTEMA: OnceLock<Tema> = OnceLock::new();
-    match modo {
-        ModoTema::Claro => Tema::CLARO,
-        ModoTema::Escuro => Tema::ESCURO,
-        ModoTema::Sistema => *CACHE_SISTEMA.get_or_init(resolver_tema_sistema_once),
-    }
+    let gtk = gtk4_config(modo);
+    tema_de_paleta(modo, &gtk.palette)
 }
 
 pub fn aplicar_fontes(ctx: &egui::Context, config: &Config) {
@@ -415,83 +216,12 @@ pub fn aplicar_fontes(ctx: &egui::Context, config: &Config) {
 }
 
 pub fn aplicar_tema(ctx: &egui::Context, config: &Config) {
-    let tema = resolver_tema(config.modo_tema);
-    let (btn_inativo, btn_hover, btn_ativo) = tema.estados_botao();
-    let raio = egui::Rounding::same(tema.raio_widget as f32);
-
-    let brilho_janela = 0.299_f32 * tema.fundo_janela.0 as f32
-        + 0.587_f32 * tema.fundo_janela.1 as f32
-        + 0.114_f32 * tema.fundo_janela.2 as f32;
-    let mut visuals = if brilho_janela < 128.0_f32 {
-        egui::Visuals::dark()
-    } else {
-        egui::Visuals::light()
-    };
-
-    visuals.override_text_color = Some(cor32(tema.texto_principal));
-    visuals.window_fill = cor32(tema.fundo_janela);
-    visuals.panel_fill = cor32(tema.fundo_janela);
-    visuals.extreme_bg_color = cor32(tema.fundo_texto);
-    visuals.faint_bg_color = cor32(tema.fundo_cartao);
-    visuals.code_bg_color = cor32(tema.fundo_texto);
-    visuals.hyperlink_color = cor32(tema.destaque);
-    visuals.warn_fg_color = cor32(tema.aviso);
-    visuals.error_fg_color = cor32(tema.perigo);
-    visuals.window_rounding = egui::Rounding::same(tema.raio_janela as f32);
-    visuals.window_stroke = egui::Stroke::new(1.0_f32, cor32(tema.borda));
-    visuals.window_shadow = egui::epaint::Shadow {
-        offset: egui::Vec2::new(0.0_f32, 6.0_f32),
-        blur: 20.0_f32,
-        spread: 0.0_f32,
-        color: cor32_alfa((0, 0, 0), 96),
-    };
-    visuals.popup_shadow = egui::epaint::Shadow {
-        offset: egui::Vec2::new(0.0_f32, 3.0_f32),
-        blur: 10.0_f32,
-        spread: 0.0_f32,
-        color: cor32_alfa((0, 0, 0), 64),
-    };
-
-    visuals.selection.bg_fill = cor32(tema.destaque);
-    visuals.selection.stroke = egui::Stroke::new(1.0_f32, cor32(texto_sobre(tema.destaque)));
-
-    visuals.widgets.noninteractive.bg_fill = cor32(tema.fundo_janela);
-    visuals.widgets.noninteractive.weak_bg_fill = cor32(tema.fundo_cartao);
-    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.separador));
-    visuals.widgets.noninteractive.fg_stroke =
-        egui::Stroke::new(1.0_f32, cor32(tema.texto_principal));
-    visuals.widgets.noninteractive.rounding = raio;
-
-    visuals.widgets.inactive.bg_fill = cor32(btn_inativo);
-    visuals.widgets.inactive.weak_bg_fill = cor32(tema.fundo_cartao);
-    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.borda));
-    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.texto_principal));
-    visuals.widgets.inactive.rounding = raio;
-
-    visuals.widgets.hovered.bg_fill = cor32(btn_hover);
-    visuals.widgets.hovered.weak_bg_fill = cor32(btn_hover);
-    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.destaque_hover));
-    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.5_f32, cor32(tema.texto_principal));
-    visuals.widgets.hovered.rounding = raio;
-
-    visuals.widgets.active.bg_fill = cor32(btn_ativo);
-    visuals.widgets.active.weak_bg_fill = cor32(tema.destaque_clique);
-    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.5_f32, cor32(tema.destaque));
-    visuals.widgets.active.fg_stroke =
-        egui::Stroke::new(1.5_f32, cor32(texto_sobre(tema.destaque)));
-    visuals.widgets.active.rounding = raio;
-
-    visuals.widgets.open.bg_fill = cor32(tema.popover);
-    visuals.widgets.open.weak_bg_fill = cor32(tema.popover);
-    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.borda));
-    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0_f32, cor32(tema.texto_principal));
-    visuals.widgets.open.rounding = raio;
+    let gtk = gtk4_config(config.modo_tema);
+    gtk.install_fonts(ctx);
+    gtk.apply_to_ctx(ctx);
+    aplicar_fontes(ctx, config);
 
     let mut estilo = (*ctx.style()).clone();
-    estilo.visuals = visuals;
-    estilo.spacing.item_spacing = egui::vec2(8.0_f32, 6.0_f32);
-    estilo.spacing.button_padding = egui::vec2(12.0_f32, 5.0_f32);
-    estilo.spacing.window_margin = egui::Margin::same(12.0_f32);
     // Zonas de redimensionamento mais generosas (o gesto Alt+botão direito
     // pertence ao gestor de janelas e não chega à aplicação).
     estilo.interaction.resize_grab_radius_side = 8.0_f32;
@@ -512,11 +242,11 @@ pub fn frame_dialogo(tema: &Tema) -> egui::Frame {
     egui::Frame {
         inner_margin: egui::Margin::ZERO,
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding::same(tema.raio_janela as f32),
+        corner_radius: egui::CornerRadius::same(tema.raio_janela),
         shadow: egui::epaint::Shadow {
-            offset: egui::Vec2::new(0.0_f32, 8.0_f32),
-            blur: 24.0_f32,
-            spread: 0.0_f32,
+            offset: [0, 8],
+            blur: 24,
+            spread: 0,
             color: cor32_alfa((0, 0, 0), 96),
         },
         fill: cor32(tema.fundo_janela),
@@ -531,15 +261,14 @@ pub fn cabecalho_dialogo(
     tema: &Tema,
 ) -> bool {
     let mut clicou_fechar = false;
-    let r = tema.raio_janela as f32;
     let resp_frame = egui::Frame {
-        inner_margin: egui::Margin::symmetric(14.0_f32, 10.0_f32),
+        inner_margin: egui::Margin::symmetric(14, 10),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding {
-            nw: r,
-            ne: r,
-            sw: 0.0_f32,
-            se: 0.0_f32,
+        corner_radius: egui::CornerRadius {
+            nw: tema.raio_janela,
+            ne: tema.raio_janela,
+            sw: 0,
+            se: 0,
         },
         shadow: egui::epaint::Shadow::NONE,
         fill: cor32(tema.barra_titulo),
@@ -594,7 +323,7 @@ pub fn cabecalho_dialogo(
                             egui::pos2(area.left(), area.top() + 2.5_f32),
                             area.max,
                         );
-                        p.rect_stroke(pasta, 1.5_f32, s);
+                        p.rect_stroke(pasta, 1.5_f32, s, egui::StrokeKind::Inside);
                         p.line_segment([area.left_top(), egui::pos2(c.x, area.top())], s);
                     }
                     IconeCabecalho::Aviso => {
@@ -679,15 +408,14 @@ pub fn cabecalho_dialogo(
 }
 
 pub fn frame_rodape_dialogo(tema: &Tema) -> egui::Frame {
-    let r = tema.raio_janela as f32;
     egui::Frame {
-        inner_margin: egui::Margin::symmetric(14.0_f32, 10.0_f32),
+        inner_margin: egui::Margin::symmetric(14, 10),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding {
-            nw: 0.0_f32,
-            ne: 0.0_f32,
-            sw: r,
-            se: r,
+        corner_radius: egui::CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: tema.raio_janela,
+            se: tema.raio_janela,
         },
         shadow: egui::epaint::Shadow::NONE,
         fill: cor32(tema.fundo_janela),
@@ -711,9 +439,9 @@ pub fn linha_separadora_base(ui: &mut egui::Ui, rect: egui::Rect, tema: &Tema) {
 
 pub fn corpo_dialogo() -> egui::Frame {
     egui::Frame {
-        inner_margin: egui::Margin::same(14.0_f32),
+        inner_margin: egui::Margin::same(14),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding::ZERO,
+        corner_radius: egui::CornerRadius::ZERO,
         shadow: egui::epaint::Shadow::NONE,
         fill: egui::Color32::TRANSPARENT,
         stroke: egui::Stroke::NONE,
@@ -722,9 +450,9 @@ pub fn corpo_dialogo() -> egui::Frame {
 
 pub fn cartao_grupo(tema: &Tema) -> egui::Frame {
     egui::Frame {
-        inner_margin: egui::Margin::symmetric(12.0_f32, 10.0_f32),
+        inner_margin: egui::Margin::symmetric(12, 10),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding::same((tema.raio_widget + 2) as f32),
+        corner_radius: egui::CornerRadius::same(tema.raio_widget + 2),
         shadow: egui::epaint::Shadow::NONE,
         fill: cor32(tema.fundo_cartao),
         stroke: egui::Stroke::new(1.0_f32, cor32(tema.separador)),
@@ -764,7 +492,7 @@ pub fn botao_segmento(texto: &str, ativo: bool, tema: &Tema) -> egui::Button<'st
     egui::Button::new(rt)
         .fill(bg)
         .stroke(egui::Stroke::new(1.0_f32, borda))
-        .rounding(egui::Rounding::same(tema.raio_widget as f32))
+        .corner_radius(egui::CornerRadius::same(tema.raio_widget))
         .selected(ativo)
 }
 
@@ -794,5 +522,5 @@ pub fn botao_primario(texto: &str, tema: &Tema) -> egui::Button<'static> {
     )
     .fill(cor32(tema.destaque))
     .stroke(egui::Stroke::new(1.0_f32, cor32(tema.destaque_clique)))
-    .rounding(egui::Rounding::same(tema.raio_widget as f32))
+    .corner_radius(egui::CornerRadius::same(tema.raio_widget))
 }

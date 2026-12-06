@@ -108,11 +108,8 @@ pub struct Textos {
     pub recarregar: &'static str,
     pub ignorar: &'static str,
     pub prefs_autosave_segundos: &'static str,
-    pub menu_arvore: &'static str,
-    pub arvore_titulo: &'static str,
     pub arvore_subir: &'static str,
     pub arvore_refrescar: &'static str,
-    pub arvore_ir_para: &'static str,
     pub confirmar: &'static str,
     pub cancelar: &'static str,
 }
@@ -190,11 +187,8 @@ impl Textos {
                 recarregar: "Recarregar",
                 ignorar: "Ignorar",
                 prefs_autosave_segundos: "Intervalo (segundos)",
-                menu_arvore: "Árvore de ficheiros",
-                arvore_titulo: "Ficheiros",
                 arvore_subir: "Subir um nível",
                 arvore_refrescar: "Atualizar",
-                arvore_ir_para: "Ir para a pasta do ficheiro",
                 confirmar: "Confirmar",
                 cancelar: "Cancelar",
             },
@@ -268,11 +262,8 @@ impl Textos {
                 recarregar: "Reload",
                 ignorar: "Ignore",
                 prefs_autosave_segundos: "Interval (seconds)",
-                menu_arvore: "File tree",
-                arvore_titulo: "Files",
                 arvore_subir: "Go up one level",
                 arvore_refrescar: "Refresh",
-                arvore_ir_para: "Go to the file's folder",
                 confirmar: "Confirm",
                 cancelar: "Cancel",
             },
@@ -346,11 +337,8 @@ impl Textos {
                 recarregar: "Recargar",
                 ignorar: "Ignorar",
                 prefs_autosave_segundos: "Intervalo (segundos)",
-                menu_arvore: "Árbol de archivos",
-                arvore_titulo: "Archivos",
                 arvore_subir: "Subir un nivel",
                 arvore_refrescar: "Actualizar",
-                arvore_ir_para: "Ir a la carpeta del archivo",
                 confirmar: "Confirmar",
                 cancelar: "Cancelar",
             },
@@ -377,7 +365,6 @@ pub struct Config {
     pub guardar_automatico: bool,
     pub autosave_segundos: u32,
     pub ficheiros_recentes: Vec<String>,
-    pub mostrar_arvore: bool,
 }
 
 impl Default for Config {
@@ -400,7 +387,6 @@ impl Default for Config {
             guardar_automatico: false,
             autosave_segundos: 30,
             ficheiros_recentes: Vec::new(),
-            mostrar_arvore: true,
         }
     }
 }
@@ -476,7 +462,6 @@ impl Config {
                     "auto_indentar" => cfg.auto_indentar = v == "true",
                     "destacar_linha_atual" => cfg.destacar_linha_atual = v == "true",
                     "guardar_automatico" => cfg.guardar_automatico = v == "true",
-                    "mostrar_arvore" => cfg.mostrar_arvore = v == "true",
                     "autosave_segundos" => {
                         if let Ok(n) = v.parse::<u32>() {
                             cfg.autosave_segundos = n.clamp(5, 600);
@@ -518,7 +503,7 @@ impl Config {
         let largura_tab = self.largura_tab.clamp(2, 8);
         let autosave = self.autosave_segundos.clamp(5, 600);
         let mut texto = format!(
-            "modo_tema={modo_str}\nidioma={}\nfonte_familia={}\ntamanho_fonte={:.1}\ntamanho_menu={:.1}\npasta_icones={}\ndecoracoes_sistema={}\nquebra_linha={}\nnumeros_linha={}\nbarra_estado={}\nlargura_tab={}\nusar_espacos_tab={}\nauto_indentar={}\ndestacar_linha_atual={}\nguardar_automatico={}\nautosave_segundos={}\nmostrar_arvore={}\n",
+            "modo_tema={modo_str}\nidioma={}\nfonte_familia={}\ntamanho_fonte={:.1}\ntamanho_menu={:.1}\npasta_icones={}\ndecoracoes_sistema={}\nquebra_linha={}\nnumeros_linha={}\nbarra_estado={}\nlargura_tab={}\nusar_espacos_tab={}\nauto_indentar={}\ndestacar_linha_atual={}\nguardar_automatico={}\nautosave_segundos={}\n",
             self.idioma.codigo(),
             self.fonte_familia,
             tam_fonte,
@@ -533,8 +518,7 @@ impl Config {
             self.auto_indentar,
             self.destacar_linha_atual,
             self.guardar_automatico,
-            autosave,
-            self.mostrar_arvore
+            autosave
         );
         for recente in &self.ficheiros_recentes {
             texto.push_str(&format!("ficheiro_recente={recente}\n"));

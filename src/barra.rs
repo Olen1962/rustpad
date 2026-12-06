@@ -265,7 +265,7 @@ fn desenhar_icone_vetorial(
     let r = rect.shrink(2.0_f32);
     match tipo {
         IconeVetorial::Novo => {
-            painter.rect_stroke(r, 1.5_f32, s);
+            painter.rect_stroke(r, 1.5_f32, s, egui::StrokeKind::Inside);
             painter.line_segment(
                 [
                     egui::pos2(c.x, r.top() + 3.0_f32),
@@ -283,19 +283,24 @@ fn desenhar_icone_vetorial(
         }
         IconeVetorial::Abrir => {
             let pasta = egui::Rect::from_min_max(egui::pos2(r.left(), r.top() + 3.0_f32), r.max);
-            painter.rect_stroke(pasta, 1.5_f32, s);
+            painter.rect_stroke(pasta, 1.5_f32, s, egui::StrokeKind::Inside);
             painter.line_segment([r.left_top(), egui::pos2(c.x, r.top())], s);
         }
         IconeVetorial::Guardar => {
-            painter.rect_stroke(r, 1.5_f32, s);
+            painter.rect_stroke(r, 1.5_f32, s, egui::StrokeKind::Inside);
             let topo = egui::Rect::from_min_max(
                 egui::pos2(r.left() + 2.5_f32, r.top()),
                 egui::pos2(r.right() - 2.5_f32, c.y),
             );
-            painter.rect_stroke(topo, 0.5_f32, s);
+            painter.rect_stroke(topo, 0.5_f32, s, egui::StrokeKind::Inside);
         }
         IconeVetorial::GuardarComo => {
-            painter.rect_stroke(r.translate(egui::vec2(-1.5_f32, -1.5_f32)), 1.5_f32, s);
+            painter.rect_stroke(
+                r.translate(egui::vec2(-1.5_f32, -1.5_f32)),
+                1.5_f32,
+                s,
+                egui::StrokeKind::Inside,
+            );
             painter.line_segment([egui::pos2(c.x, c.y), r.right_bottom()], s);
         }
         IconeVetorial::Desfazer => {
@@ -382,7 +387,7 @@ fn desenhar_icone_vetorial(
             );
         }
         IconeVetorial::BarraEstado => {
-            painter.rect_stroke(r, 1.5_f32, s);
+            painter.rect_stroke(r, 1.5_f32, s, egui::StrokeKind::Inside);
             painter.line_segment(
                 [
                     egui::pos2(r.left(), r.bottom() - 4.0_f32),
@@ -451,8 +456,13 @@ fn botao_icone(
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(26.0_f32, 26.0_f32), egui::Sense::click());
     if ui.is_rect_visible(rect) {
         let visuais = ui.style().interact_selectable(&resp, ativo);
-        ui.painter()
-            .rect(rect, visuais.rounding, visuais.bg_fill, visuais.bg_stroke);
+        ui.painter().rect(
+            rect,
+            visuais.corner_radius,
+            visuais.bg_fill,
+            visuais.bg_stroke,
+            egui::StrokeKind::Inside,
+        );
 
         let area_icone = rect.shrink(3.0_f32);
         let uv =
@@ -514,9 +524,9 @@ pub fn desenhar(
     // Mesmo nesse caso, a barra de título NUNCA contém os menus.
     if !config.decoracoes_sistema {
         let frame_titulo = egui::Frame {
-            inner_margin: egui::Margin::symmetric(10.0_f32, 6.0_f32),
+            inner_margin: egui::Margin::symmetric(10, 6),
             outer_margin: egui::Margin::ZERO,
-            rounding: egui::Rounding::ZERO,
+            corner_radius: egui::CornerRadius::ZERO,
             shadow: egui::epaint::Shadow::NONE,
             fill: cor32(tema.barra_titulo),
             stroke: egui::Stroke::new(1.0_f32, cor32(tema.separador)),
@@ -587,9 +597,9 @@ pub fn desenhar(
 
     // Barra de menus separada da barra de título (estilo XFCE / GTK tradicional)
     let frame_menu = egui::Frame {
-        inner_margin: egui::Margin::symmetric(8.0_f32, 4.0_f32),
+        inner_margin: egui::Margin::symmetric(8, 4),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding::ZERO,
+        corner_radius: egui::CornerRadius::ZERO,
         shadow: egui::epaint::Shadow::NONE,
         fill: cor32(tema.fundo_janela),
         stroke: egui::Stroke::new(1.0_f32, cor32(tema.separador)),
@@ -691,12 +701,6 @@ pub fn desenhar(
                     {
                         res.ver = AcaoVer::GuardarConfig;
                     }
-                    if ui
-                        .checkbox(&mut config.mostrar_arvore, t.menu_arvore)
-                        .changed()
-                    {
-                        res.ver = AcaoVer::GuardarConfig;
-                    }
                     ui.separator();
                     if ui.button(t.zoom_mais).clicked() {
                         res.ver = AcaoVer::ZoomMais;
@@ -725,9 +729,9 @@ fn desenhar_toolbar(
     let pasta = config.pasta_icones.clone();
 
     let frame = egui::Frame {
-        inner_margin: egui::Margin::symmetric(8.0_f32, 5.0_f32),
+        inner_margin: egui::Margin::symmetric(8, 5),
         outer_margin: egui::Margin::ZERO,
-        rounding: egui::Rounding::ZERO,
+        corner_radius: egui::CornerRadius::ZERO,
         shadow: egui::epaint::Shadow::NONE,
         fill: cor32(tema.fundo_cartao),
         stroke: egui::Stroke::new(1.0_f32, cor32(tema.separador)),

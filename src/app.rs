@@ -4,7 +4,6 @@ use eframe::egui;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crate::arvore::ArvoreFicheiros;
 use crate::avisos::{Avisos, Pendente, RespostaAviso, RespostaExterno};
 use crate::barra::{self, IconCache};
 use crate::config::{Config, Textos};
@@ -23,7 +22,6 @@ pub struct Editor {
     procura: Procura,
     preferencias: JanelaPreferencias,
     avisos: Avisos,
-    arvore: ArvoreFicheiros,
     icones: IconCache,
     sair: bool,
     caminho_anterior: Option<std::path::PathBuf>,
@@ -43,7 +41,6 @@ impl Editor {
             procura: Procura::default(),
             preferencias: JanelaPreferencias::default(),
             avisos: Avisos::default(),
-            arvore: ArvoreFicheiros::default(),
             icones: IconCache::default(),
             sair: false,
             caminho_anterior: None,
@@ -347,24 +344,12 @@ impl eframe::App for Editor {
 
         let tema = estilo::resolver_tema(self.config.modo_tema);
 
-        if self.config.mostrar_arvore {
-            let pasta_atual = self
-                .ficheiro
-                .caminho
-                .as_ref()
-                .and_then(|c| c.parent())
-                .map(std::path::Path::to_path_buf);
-            if let Some(escolhido) = self.arvore.desenhar(ctx, pasta_atual.as_deref(), &tema, &t) {
-                self.abrir_caminho_seguro(escolhido);
-            }
-        }
-
         if self.config.barra_estado {
             egui::TopBottomPanel::bottom("barra_estado")
                 .frame(egui::Frame {
-                    inner_margin: egui::Margin::symmetric(12.0_f32, 5.0_f32),
+                    inner_margin: egui::Margin::symmetric(12, 5),
                     outer_margin: egui::Margin::ZERO,
-                    rounding: egui::Rounding::ZERO,
+                    corner_radius: egui::CornerRadius::ZERO,
                     shadow: egui::epaint::Shadow::NONE,
                     fill: cor32(tema.fundo_janela),
                     stroke: egui::Stroke::new(1.0_f32, cor32(tema.separador)),
@@ -407,9 +392,9 @@ impl eframe::App for Editor {
 
         egui::CentralPanel::default()
             .frame(egui::Frame {
-                inner_margin: egui::Margin::same(0.0_f32),
+                inner_margin: egui::Margin::same(0),
                 outer_margin: egui::Margin::ZERO,
-                rounding: egui::Rounding::ZERO,
+                corner_radius: egui::CornerRadius::ZERO,
                 shadow: egui::epaint::Shadow::NONE,
                 fill: cor32(tema.fundo_texto),
                 stroke: egui::Stroke::NONE,

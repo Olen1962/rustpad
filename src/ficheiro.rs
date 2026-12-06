@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::arvore::ArvoreFicheiros;
 use crate::config::Textos;
 use crate::estilo::{self, cor32};
 
@@ -86,6 +87,7 @@ pub struct EstadoFicheiro {
     pasta_entrada: String,
     nome_ficheiro: String,
     entradas: Vec<EntradaDialogo>,
+    arvore: ArvoreFicheiros,
 }
 
 impl Default for EstadoFicheiro {
@@ -103,6 +105,7 @@ impl Default for EstadoFicheiro {
             pasta_entrada: String::new(),
             nome_ficheiro: String::new(),
             entradas: Vec::new(),
+            arvore: ArvoreFicheiros::default(),
         }
     }
 }
@@ -300,6 +303,7 @@ impl EstadoFicheiro {
                                 if ui.button("..").on_hover_text(t.arvore_subir).clicked()
                                     && let Some(pai) = self.pasta.parent().map(Path::to_path_buf)
                                 {
+                                    self.arvore.definir_raiz(&pai);
                                     self.entrar_pasta(&pai);
                                 }
                                 let resp = ui.add(
@@ -318,31 +322,24 @@ impl EstadoFicheiro {
                                     .on_hover_text(t.arvore_refrescar)
                                     .clicked()
                                 {
+                                    self.arvore.refrescar();
                                     self.recarregar_entradas();
                                 }
                             });
                         });
 
-                        // Pastas (esquerda) e ficheiros (direita)
+                        // Árvore de pastas (esquerda) e ficheiros (direita)
+                        self.arvore.sincronizar(&self.pasta);
                         ui.horizontal(|ui| {
                             egui::ScrollArea::vertical()
-                                .id_salt("pastas_dialogo")
-                                .max_height(200.0_f32)
+                                .id_salt("arvore_dialogo")
+                                .max_height(240.0_f32)
                                 .show(ui, |ui| {
                                     ui.set_min_width(170.0_f32);
                                     estilo::titulo_seccao(ui, t.dialogo_pastas, &tema);
-                                    let pastas: Vec<EntradaDialogo> =
-                                        self.entradas.iter().filter(|e| e.pasta).cloned().collect();
-                                    for entrada in pastas {
-                                        if ui
-                                            .selectable_label(
-                                                false,
-                                                format!("\u{1f4c1} {}", entrada.nome),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.entrar_pasta(&entrada.caminho);
-                                        }
+                                    let navegou = self.arvore.desenhar(ui);
+                                    if let Some(pasta) = navegou {
+                                        self.entrar_pasta(&pasta);
                                     }
                                 });
 
@@ -350,7 +347,7 @@ impl EstadoFicheiro {
 
                             egui::ScrollArea::vertical()
                                 .id_salt("ficheiros_dialogo")
-                                .max_height(200.0_f32)
+                                .max_height(240.0_f32)
                                 .show(ui, |ui| {
                                     ui.set_min_width(220.0_f32);
                                     estilo::titulo_seccao(ui, t.dialogo_ficheiros, &tema);
