@@ -174,8 +174,11 @@ impl Editor {
             return;
         };
         match resposta {
-            RespostaAviso::Cancelar => {}
+            RespostaAviso::Cancelar => {
+                self.avisos.pendente = None;
+            }
             RespostaAviso::Descartar => {
+                self.avisos.pendente = None;
                 self.ficheiro.modificado = false;
                 self.concluir_pendente(pendente);
             }
@@ -183,11 +186,13 @@ impl Editor {
                 if self.ficheiro.caminho.is_some() {
                     self.ficheiro.guardar_se_possivel(&self.texto);
                     if !self.ficheiro.modificado {
+                        self.avisos.pendente = None;
                         self.concluir_pendente(pendente);
                     } else {
                         self.avisos.pendente = Some(pendente);
                     }
                 } else {
+                    self.avisos.pendente = None;
                     self.pendente_apos_guardar = Some(pendente);
                     self.ficheiro
                         .executar(AcaoFicheiro::PedirGuardarComo, &mut self.texto);
@@ -262,6 +267,9 @@ impl Editor {
 
 impl eframe::App for Editor {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // O estado "modificado" deriva sempre do texto atual face ao último
+        // conteúdo lido/gravado (desfazer até ao original limpa o aviso).
+        self.ficheiro.modificado = self.ficheiro.esta_modificado(&self.texto);
         self.processar_fecho_janela(ctx);
         self.processar_atalhos(ctx);
 

@@ -80,12 +80,12 @@ impl Avisos {
                 });
 
                 let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
+                    ui.set_min_width(400.0_f32);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(estilo::botao_primario(t.guardar, &tema)).clicked() {
+                        if ui.add(estilo::botao_primario(t.sim, &tema)).clicked() {
                             resposta = Some(RespostaAviso::Guardar);
                         }
-                        if ui.button(t.descartar).clicked() {
+                        if ui.button(t.nao).clicked() {
                             resposta = Some(RespostaAviso::Descartar);
                         }
                         if ui.button(t.cancelar).clicked() {
@@ -98,9 +98,6 @@ impl Avisos {
 
         if cancelar {
             resposta = Some(RespostaAviso::Cancelar);
-        }
-        if resposta.is_some() {
-            self.pendente = None;
         }
         resposta
     }
@@ -148,7 +145,7 @@ impl Avisos {
                 });
 
                 let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
+                    ui.set_min_width(400.0_f32);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(estilo::botao_primario(t.recarregar, &tema))
