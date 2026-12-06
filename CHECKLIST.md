@@ -47,6 +47,8 @@ Marca os itens concluídos. O âmbito detalhado de cada fase está em [PROJECT.m
 
 ## Fase 3 — Conforto de escrita
 
+- [x] Painel lateral com árvore de diretórios (navegação e abertura de ficheiros)
+- [x] Zonas de redimensionamento dos diálogos mais generosas (raio de captura aumentado)
 - [ ] Ecrã inteiro (`F11`)
 - [ ] Estatísticas: linhas, palavras, carateres e seleção
 - [ ] Conversões de texto na seleção: maiúsculas, minúsculas, capitalizar
