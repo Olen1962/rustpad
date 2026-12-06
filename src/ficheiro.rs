@@ -301,6 +301,7 @@ impl EstadoFicheiro {
                         estilo::IconeCabecalho::Ficheiro,
                         titulo,
                         &tema,
+                        560.0_f32,
                     ) {
                         cancelar = true;
                     }
@@ -510,6 +511,7 @@ impl EstadoFicheiro {
                         estilo::IconeCabecalho::Erro,
                         t.dialogo_erro_titulo,
                         &tema,
+                        380.0_f32,
                     ) {
                         fechar_erro = true;
                     }

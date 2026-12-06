@@ -66,6 +66,7 @@ impl JanelaPreferencias {
                     estilo::IconeCabecalho::Preferencias,
                     t.prefs_titulo,
                     &tema,
+                    LARGURA_JANELA,
                 ) {
                     fechar_janela = true;
                 }
@@ -463,7 +464,7 @@ impl JanelaPreferencias {
 
                 // Rodapé limpo igual ao preview
                 let rodape = estilo::frame_rodape_dialogo(&tema).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
+                    ui.set_min_width(LARGURA_JANELA);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(estilo::botao_primario(t.fechar, &tema)).clicked() {
                             let _ = config.guardar();

@@ -67,6 +67,7 @@ impl Procura {
                     estilo::IconeCabecalho::Procura,
                     t.procurar_substituir,
                     &tema,
+                    400.0_f32,
                 ) {
                     fechar = true;
                 }
